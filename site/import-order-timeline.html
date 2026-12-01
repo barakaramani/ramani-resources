@@ -666,6 +666,8 @@ a.btn{text-decoration:none;display:inline-block}
       <button type="button" class="wtab" data-v="landed">Landed cost</button>
       <button type="button" class="wtab" data-v="timeline">Order timeline</button>
       <button type="button" class="wtab" data-v="container">Container fit</button>
+      <button type="button" class="wtab" data-v="airsea">Air or sea</button>
+      <button type="button" class="wtab" data-v="carton">Carton packing</button>
       <button type="button" class="wtab" data-v="quote">Finance and clearing quote</button>
       <button type="button" class="wtab" data-v="elig">Eligibility check</button>
       <button type="button" class="wtab" data-v="clearing">Clearing cost</button>
@@ -778,6 +780,7 @@ a.btn{text-decoration:none;display:inline-block}
                 <div class="f full"><label for="cf-n">Number of cartons</label><input id="cf-n" type="number" min="0" value="420" inputmode="numeric"></div>
               </div>
               <p class="small" style="margin:12px 0 0">Usable space is lower than the inside size because cartons never pack perfectly. Your forwarder confirms the final load plan.</p>
+              <p class="small" style="margin:8px 0 0"><button type="button" class="act" data-open="carton">Not sure of your carton size? Work it out with the carton packing calculator</button></p>
             </div>
             <div class="side" id="cf-out" data-result="container" aria-live="polite">
               <div class="kpi"><div class="k">Total volume and weight</div><div class="v" id="cf-tot"></div><div class="d" id="cf-tot-d"></div></div>
@@ -797,6 +800,79 @@ a.btn{text-decoration:none;display:inline-block}
               </div>
               <div class="cols3" id="cf-becols"></div>
               <p class="okbox" id="cf-bemsg"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- AIR OR SEA -->
+        <div class="view" id="v-airsea" role="tabpanel" hidden>
+          <div class="vhead"><div><h2>Air or sea calculator</h2><p>Compare the full cost of sending your cartons by air or by sea, including what it costs you to wait for your stock.</p></div><span class="sample">Example prices</span></div>
+          <div class="tools">
+            <div class="card">
+              <div class="fields">
+                <div class="f full"><label for="as-from">Shipping from</label><select id="as-from"><option value="cn">China</option><option value="in">India</option><option value="ae">Dubai, UAE</option><option value="tr">Turkey</option><option value="eu">Europe or UK</option></select><span class="hint">Sets example prices and days. Replace them with your forwarder's quote.</span></div>
+                <div class="f"><label for="as-l">Carton length (cm)</label><input id="as-l" type="number" min="0" value="50" inputmode="decimal"></div>
+                <div class="f"><label for="as-w">Carton width (cm)</label><input id="as-w" type="number" min="0" value="40" inputmode="decimal"></div>
+                <div class="f"><label for="as-h">Carton height (cm)</label><input id="as-h" type="number" min="0" value="35" inputmode="decimal"></div>
+                <div class="f"><label for="as-kg">Weight per carton (kg)</label><input id="as-kg" type="number" min="0" step="0.5" value="14" inputmode="decimal"></div>
+                <div class="f"><label for="as-n">Number of cartons</label><input id="as-n" type="number" min="0" value="20" inputmode="numeric"></div>
+                <div class="f"><label for="as-val">Goods value (USD)</label><input id="as-val" type="number" min="0" step="100" value="8000" inputmode="decimal"></div>
+                <div class="f"><label for="as-air">Air freight per kg (USD)</label><input id="as-air" type="number" min="0" step="0.5" value="8" inputmode="decimal"></div>
+                <div class="f"><label for="as-sea">Shared sea freight per CBM (USD)</label><input id="as-sea" type="number" min="0" step="5" value="110" inputmode="decimal"></div>
+                <div class="f"><label for="as-tair">Days to your shop by air</label><input id="as-tair" type="number" min="0" value="10" inputmode="numeric"></div>
+                <div class="f"><label for="as-tsea">Days to your shop by sea</label><input id="as-tsea" type="number" min="0" value="55" inputmode="numeric"></div>
+                <div class="f full"><label for="as-coc">Cost of your money per month (%)</label><input id="as-coc" type="number" min="0" step="0.5" value="3" inputmode="decimal"><span class="hint">Interest on a loan, or the profit your cash could make on other stock while it waits. Use 0 to compare freight only.</span></div>
+              </div>
+              <p class="small" style="margin:12px 0 0"><button type="button" class="act" id="as-use">Use my cartons from the container fit calculator</button></p>
+              <p class="small" style="margin:8px 0 0">Air is charged on chargeable weight: the actual weight or the volumetric weight (length × width × height in cm ÷ 6,000), whichever is higher. Shared sea freight is charged per CBM or per tonne, whichever is more, with a minimum of 1 CBM.</p>
+            </div>
+            <div class="side" id="as-out" data-result="airsea" aria-live="polite">
+              <div class="kpi"><div class="k">Best choice</div><div class="v" id="as-best"></div><div class="d" id="as-best-d"></div></div>
+              <div class="kpi"><div class="k">Your shipment</div><div class="v" id="as-size"></div><div class="d" id="as-size-d"></div></div>
+              <p class="warnbox" id="as-warn" hidden></p>
+              <div class="panel" style="padding:16px"><h3 style="margin:0 0 10px;font-size:15px">Total cost: freight plus waiting</h3><div class="hbars" id="as-bars"></div><p class="small" style="margin:10px 0 0">Clearing, duty and VAT are left out because they are similar for air and sea. Air cargo clears at the airport, sea cargo at Dar es Salaam port.</p></div>
+            </div>
+          </div>
+          <div class="extras">
+            <div class="panel wide">
+              <div class="rowh"><h3>Air and sea side by side</h3><span class="ex">Per order and per carton</span></div>
+              <div class="cols3" id="as-cols"></div>
+              <p class="okbox" id="as-msg"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARTON PACKING -->
+        <div class="view" id="v-carton" role="tabpanel" hidden>
+          <div class="vhead"><div><h2>Carton packing calculator</h2><p>How many units fit in each carton, how much space is wasted, and a carton size that ships fewer CBM.</p></div><span class="sample">Estimate</span></div>
+          <div class="tools">
+            <div class="card">
+              <div class="fields">
+                <div class="f"><label for="cp-pl">Unit box length (cm)</label><input id="cp-pl" type="number" min="0" step="0.5" value="18" inputmode="decimal"></div>
+                <div class="f"><label for="cp-pw">Unit box width (cm)</label><input id="cp-pw" type="number" min="0" step="0.5" value="12" inputmode="decimal"></div>
+                <div class="f"><label for="cp-ph">Unit box height (cm)</label><input id="cp-ph" type="number" min="0" step="0.5" value="6" inputmode="decimal"></div>
+                <div class="f"><label for="cp-pkg">Weight per unit (kg)</label><input id="cp-pkg" type="number" min="0" step="0.05" value="0.35" inputmode="decimal"></div>
+                <div class="f"><label for="cp-cl">Carton inside length (cm)</label><input id="cp-cl" type="number" min="0" value="60" inputmode="decimal"></div>
+                <div class="f"><label for="cp-cw">Carton inside width (cm)</label><input id="cp-cw" type="number" min="0" value="40" inputmode="decimal"></div>
+                <div class="f"><label for="cp-ch">Carton inside height (cm)</label><input id="cp-ch" type="number" min="0" value="40" inputmode="decimal"></div>
+                <div class="f"><label for="cp-max">Most a carton should weigh (kg)</label><input id="cp-max" type="number" min="0" value="25" inputmode="decimal"></div>
+                <div class="f full"><label for="cp-n">Units in your order</label><input id="cp-n" type="number" min="0" value="2400" inputmode="numeric"></div>
+              </div>
+              <p class="small" style="margin:12px 0 0">Measure each unit in its own retail box. The calculator tries every way of turning the boxes and keeps the one that fits the most. Ask your supplier for the carton's inside size; the outside is about 1 cm bigger each way.</p>
+            </div>
+            <div class="side" id="cp-out" data-result="carton" aria-live="polite">
+              <div class="kpi"><div class="k">Units per carton</div><div class="v" id="cp-upc"></div><div class="d" id="cp-upc-d"></div></div>
+              <div class="kpi"><div class="k">Space used inside each carton</div><div class="v" id="cp-eff"></div><div class="d" id="cp-eff-d"></div></div>
+              <div class="kpi"><div class="k">Your order</div><div class="v" id="cp-tot"></div><div class="d" id="cp-tot-d"></div></div>
+              <p class="warnbox" id="cp-warn" hidden></p>
+            </div>
+          </div>
+          <div class="extras">
+            <div class="panel wide">
+              <div class="rowh"><h3>A carton that fits your product</h3><span class="ex">Ask your supplier</span></div>
+              <div class="cols3" id="cp-cols"></div>
+              <p class="okbox" id="cp-msg"></p>
+              <p class="small" style="margin:12px 0 0;display:flex;gap:16px;flex-wrap:wrap"><button type="button" class="act" id="cp-to-cf">Check container fit with these cartons</button><button type="button" class="act" id="cp-to-as">Compare air and sea for these cartons</button></p>
             </div>
           </div>
         </div>
@@ -1177,7 +1253,7 @@ a.btn{text-decoration:none;display:inline-block}
   function okPhone(v){ return /^\+?\d{9,15}$/.test(v); }
 
   /* ---------- views ---------- */
-  var VIEWS=["landed","timeline","container","quote","elig","clearing","demurrage","docs","repay","reorder","margin"];
+  var VIEWS=["landed","timeline","container","airsea","carton","quote","elig","clearing","demurrage","docs","repay","reorder","margin"];
   function showView(v){ VIEWS.forEach(function(x){ $("v-"+x).hidden=x!==v; }); }
   document.querySelectorAll(".wtab").forEach(function(b){ b.addEventListener("click",function(){ showView(b.dataset.v); }); });
   function openTool(v){ if(window.STAGENAV_OPEN) window.STAGENAV_OPEN(v); else showView(v); }
@@ -1357,6 +1433,86 @@ a.btn{text-decoration:none;display:inline-block}
   function cfProd(){ var d=+$("cf-prod").value; if(d){ var cc=num("cf-l")*num("cf-w")*num("cf-h")/1e6; if(cc) $("cf-kg").value=Math.round(d*cc*2)/2; } container(); }
   $("cf-prod").addEventListener("change",cfProd);
   container();
+
+  /* ---------- air or sea ---------- */
+  // Example prices and door to door days by origin: [air USD per kg, shared sea USD per CBM, 20ft USD, 40ft USD, air days, sea days]
+  var AS_FROM={cn:[8,110,2800,4200,10,55],in:[6,90,1900,3000,7,35],ae:[5,70,1500,2400,5,25],tr:[7,110,2600,3900,7,45],eu:[9,130,3200,4800,7,50]};
+  function r1(v){ return Math.round(v*10)/10; }
+  function airsea(){
+    var cc=num("as-l")*num("as-w")*num("as-h")/1e6, n=num("as-n"), kgc=num("as-kg"), cbm=cc*n, kg=kgc*n;
+    var vol=cbm*1e6/6000, chg=Math.max(kg,vol), F=AS_FROM[$("as-from").value]||AS_FROM.cn, r=USD_TZS;
+    var val=num("as-val"), coc=num("as-coc")/100, ta=num("as-tair"), ts=num("as-tsea");
+    var airF=chg*num("as-air");
+    var lcl=Math.max(1,cbm,kg/1000)*num("as-sea"), n20=boxesNeeded(cbm,kg,BOX[0]), n40=boxesNeeded(cbm,kg,BOX[1]);
+    var sea=[["shared container",lcl],[n20+" × 20ft",n20*F[2]],[n40+" × 40ft",n40*F[3]]].reduce(function(a,o){ return o[1]<a[1]?o:a; });
+    var seaF=sea[1], airW=val*coc*ta/30, seaW=val*coc*ts/30, airT=airF+airW, seaT=seaF+seaW;
+    $("as-size").textContent=n?n0.format(Math.round(chg))+" kg":"Enter cartons";
+    $("as-size-d").textContent=n?"Chargeable weight by air. Actual weight "+n0.format(Math.round(kg))+" kg, volumetric weight "+n0.format(Math.round(vol))+" kg, volume "+r1(cbm)+" CBM.":"";
+    var w=$("as-warn");
+    if(n&&vol>kg*1.2){ w.hidden=false; w.textContent="Your cartons are light for their size, so air charges you for "+n0.format(Math.round(vol))+" kg although they weigh "+n0.format(Math.round(kg))+" kg. Bulky goods usually go cheaper by sea, or in a smaller carton."; }
+    else if(n&&cbm>=15){ w.hidden=false; w.textContent="At "+r1(cbm)+" CBM this is a container sized order. Air is rarely worth it at this size, except for a first batch to start selling."; }
+    else w.hidden=true;
+    if(!n||!cc){ $("as-best").textContent="Enter cartons"; $("as-best-d").textContent=""; fill("as-cols",[]); fill("as-bars",[]); $("as-msg").textContent="Enter your carton size, weight and number to compare."; return; }
+    var cheap=airT<=seaT?"air":"sea", gap=Math.abs(airT-seaT)/Math.max(airT,seaT);
+    if(gap<=0.10){ $("as-best").textContent="Air, for the speed"; $("as-best-d").textContent="The two cost within 10% of each other, so the faster option wins. Air arrives about "+Math.max(0,Math.round(ts-ta))+" days sooner."; }
+    else if(cheap==="air"){ $("as-best").textContent="Air"; $("as-best-d").textContent="Cheaper by "+short((seaT-airT)*r)+" and about "+Math.max(0,Math.round(ts-ta))+" days sooner."; }
+    else { $("as-best").textContent="Sea, "+sea[0]; $("as-best-d").textContent="Cheaper by "+short((airT-seaT)*r)+", but arrives about "+Math.max(0,Math.round(ts-ta))+" days later."; }
+    hbars("as-bars",[["Air",Math.round(airT*r)],["Sea",Math.round(seaT*r)]],short);
+    fill("as-cols",[
+      mini("By air",tzs(airT*r),"Freight "+short(airF*r)+" and waiting "+short(airW*r)+". "+tzs(airT*r/n)+" per carton. "+Math.round(ta)+" days.",cheap==="air"),
+      mini("By sea",tzs(seaT*r),"Freight "+short(seaF*r)+" ("+sea[0]+") and waiting "+short(seaW*r)+". "+tzs(seaT*r/n)+" per carton. "+Math.round(ts)+" days.",cheap==="sea"),
+      mini("Freight as a share of goods",val?Math.round(airF/val*100)+"% air, "+Math.round(seaF/val*100)+"% sea":"Enter goods value",val?"Goods worth "+short(val*r)+".":"")
+    ]);
+    var be=(seaT-airW)/chg, msg="";
+    if(be>0) msg=cheap==="air"?"Air stays cheaper while your forwarder charges less than about USD "+r1(be)+" per kg.":"Air would be cheaper if your forwarder charged less than about USD "+r1(be)+" per kg. Ask for a quote.";
+    else msg="Sea stays cheaper at any air price, because waiting costs less than air freight on this order.";
+    if(cheap==="sea"&&n>1) msg+=" Need stock fast? Sending one carton by air costs about "+tzs(Math.max(kgc,cc*1e6/6000)*num("as-air")*r)+", so you can start selling while the rest comes by sea.";
+    $("as-msg").textContent=msg;
+  }
+  function asFrom(){ var F=AS_FROM[$("as-from").value]||AS_FROM.cn; $("as-air").value=F[0]; $("as-sea").value=F[1]; $("as-tair").value=F[4]; $("as-tsea").value=F[5]; airsea(); }
+  on(["as-l","as-w","as-h","as-kg","as-n","as-val","as-air","as-sea","as-tair","as-tsea","as-coc"],"input",airsea);
+  $("as-from").addEventListener("change",asFrom);
+  $("as-use").addEventListener("click",function(){ [["cf-l","as-l"],["cf-w","as-w"],["cf-h","as-h"],["cf-kg","as-kg"],["cf-n","as-n"]].forEach(function(p){ $(p[1]).value=$(p[0]).value; }); airsea(); });
+  airsea();
+
+  /* ---------- carton packing ---------- */
+  var cpBest=null;
+  function carton(){
+    var p=[num("cp-pl"),num("cp-pw"),num("cp-ph")], c=[num("cp-cl"),num("cp-cw"),num("cp-ch")], ukg=num("cp-pkg"), mx=num("cp-max"), N=num("cp-n");
+    var ORI=[[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]], best=null;
+    ORI.forEach(function(o){
+      var d=[p[o[0]],p[o[1]],p[o[2]]]; if(!d[0]||!d[1]||!d[2]) return;
+      var g=[Math.floor(c[0]/d[0]),Math.floor(c[1]/d[1]),Math.floor(c[2]/d[2])], k=g[0]*g[1]*g[2];
+      if(!best||k>best.k||(k===best.k&&d[2]===p[2])) best={k:k,g:g,d:d,up:d[2]===p[2]};
+    });
+    var w=$("cp-warn"); w.hidden=true;
+    if(!best||!best.k){ cpBest=null; $("cp-upc").textContent=best?"Does not fit":"Enter sizes"; $("cp-upc-d").textContent=best?"The unit box is bigger than the carton in every direction.":""; $("cp-eff").textContent=""; $("cp-eff-d").textContent=""; $("cp-tot").textContent=""; $("cp-tot-d").textContent=""; fill("cp-cols",[]); $("cp-msg").textContent=""; return; }
+    var upc=best.k, byW=ukg&&mx?Math.floor((mx-1)/ukg):Infinity;
+    if(byW<upc){ upc=Math.max(1,byW); w.hidden=false; w.textContent="Weight is the limit: "+best.k+" units fit, but that carton would weigh about "+r1(best.k*ukg+1)+" kg. The calculator packs "+upc+" units to stay under "+mx+" kg, so a smaller carton would waste less space."; }
+    var uv=p[0]*p[1]*p[2], cv=c[0]*c[1]*c[2], eff=uv*upc/cv;
+    var oc=(c[0]+1)*(c[1]+1)*(c[2]+1)/1e6, ckg=r1(upc*ukg+1), nc=N?Math.ceil(N/upc):0, cbm=nc*oc;
+    $("cp-upc").textContent=n0.format(upc);
+    $("cp-upc-d").textContent=byW<best.k?"Limited by weight. About "+ckg+" kg per carton.":best.g.join(" × ")+" layout, "+(best.up?"standing upright":"turned on its side")+". About "+ckg+" kg per carton.";
+    $("cp-eff").textContent=Math.round(eff*100)+"%";
+    $("cp-eff-d").textContent=eff>=0.9?"Very good. Little air is being shipped.":eff>=0.8?"Good. 80 to 95% is normal for boxed goods.":"Low. You are paying to ship empty space.";
+    $("cp-tot").textContent=nc?n0.format(nc)+" cartons":"Enter units";
+    $("cp-tot-d").textContent=nc?r1(cbm)+" CBM and about "+n0.format(Math.round(nc*ckg))+" kg"+(N%upc?". The last carton holds "+(N%upc)+" units.":"."):"";
+    // carton made to fit: the best layout's own size, keeping the same units per carton where weight allows
+    var g=best.g.slice(); if(byW<best.k){ while(g[0]*g[1]*g[2]>upc&&g[2]>1) g[2]--; while(g[0]*g[1]*g[2]>upc&&g[1]>1) g[1]--; while(g[0]*g[1]*g[2]>upc&&g[0]>1) g[0]--; }
+    var fu=g[0]*g[1]*g[2], fin=[g[0]*best.d[0],g[1]*best.d[1],g[2]*best.d[2]].map(function(x){ return Math.ceil(x); });
+    var foc=(fin[0]+1)*(fin[1]+1)*(fin[2]+1)/1e6, fnc=N?Math.ceil(N/fu):0, fcbm=fnc*foc, save=cbm-fcbm;
+    cpBest={l:c[0]+1,w:c[1]+1,h:c[2]+1,kg:ckg,n:nc};
+    fill("cp-cols",[
+      mini("Your carton",c.join(" × ")+" cm",upc+" units, "+r1(cbm)+" CBM for the order.",save<=0.05*cbm),
+      mini("Made to fit",fin.join(" × ")+" cm",fu+" units, "+r1(fcbm)+" CBM for the order.",save>0.05*cbm),
+      mini("Space you save",save>0?r1(save)+" CBM":"None",save>0?"About "+Math.round(save/Math.max(cbm,0.001)*100)+"% less to ship, at about USD "+n0.format(Math.round(save*110))+" by shared sea.":"Your carton already fits well.")
+    ]);
+    $("cp-msg").textContent=save>0.05*cbm?"Ask your supplier for a carton about "+fin.join(" × ")+" cm inside, packed "+g.join(" × ")+". Suppliers can usually change carton size for free before production.":"Your carton is a good fit for this product. Check the container fit next.";
+  }
+  on(["cp-pl","cp-pw","cp-ph","cp-pkg","cp-cl","cp-cw","cp-ch","cp-max","cp-n"],"input",carton);
+  $("cp-to-cf").addEventListener("click",function(){ if(!cpBest) return; $("cf-prod").value=""; $("cf-l").value=cpBest.l; $("cf-w").value=cpBest.w; $("cf-h").value=cpBest.h; $("cf-kg").value=cpBest.kg; $("cf-n").value=cpBest.n; container(); openTool("container"); });
+  $("cp-to-as").addEventListener("click",function(){ if(!cpBest) return; $("as-l").value=cpBest.l; $("as-w").value=cpBest.w; $("as-h").value=cpBest.h; $("as-kg").value=cpBest.kg; $("as-n").value=cpBest.n; airsea(); openTool("airsea"); });
+  carton();
 
   /* ---------- quote request ---------- */
   $("qr-when").value=iso(addDays(TODAY,21));
@@ -1722,7 +1878,7 @@ a.btn{text-decoration:none;display:inline-block}
 </script>
 
 <script>window.STAGENAV_START="timeline";</script>
-<script>window.STAGENAV={"label": "Importer tool stages", "stages": [{"id": "plan", "n": "01", "t": "Plan", "d": "Before you order", "h": "Plan your order", "p": "Know your real costs, timing and container before you pay a deposit.", "tools": [{"href": "trip-planner.html", "title": "Buying trip planner", "desc": "Flights, visa, best months and budget for buying trips abroad.", "who": "Importers", "pv": [["Market", "Guangzhou"], ["Visa", "Apply before travel"], ["Trip budget", "USD 2,335"]]}, {"v": "landed", "title": "Landed cost calculator", "desc": "What one unit really costs in your shop after every charge. Includes valuation and exchange rate checks.", "who": "Importers", "pv": [["Goods (FOB)", "USD 12,000"], ["Landed per unit", "TZS 8,517"], ["Sell at least", "TZS 10,650"]]}, {"v": "timeline", "title": "Order timeline planner", "desc": "Work back from your selling date to know when to pay your supplier. With season presets and holiday risk days.", "who": "Importers", "pv": [["Stock in shop by", "Your date"], ["Route", "China by sea"], ["Pay deposit", "75 days before"]]}, {"v": "container", "title": "Container fit calculator", "desc": "Do your cartons fill a 20ft, a 40ft or a shared container?. Plus the cheapest cost per carton.", "who": "Importers", "pv": [["Cartons", "420"], ["Volume", "45.4 CBM"], ["Best fit", "40ft container"]]}]}, {"id": "pay", "n": "02", "t": "Pay", "d": "Paying your supplier", "h": "Pay your supplier", "p": "See the full cost of a supplier payment and what Ramani can fund.", "tools": [{"href": "payment-calculator.html", "title": "Supplier payment calculator", "desc": "The real TZS cost of paying a supplier in any of 165 currencies.", "who": "Importers", "pv": [["Invoice", "USD 12,000"], ["Bank markup", "1.5%"], ["Total", "TZS 32.4m"]]}, {"v": "quote", "title": "Finance and clearing quote", "desc": "One quote for paying your supplier and clearing your goods.", "who": "Importers", "pv": [["You need", "Supplier and clearing"], ["Facilities", "Up to TZS 500m"], ["Reply", "By phone"]]}, {"v": "elig", "title": "Eligibility check", "desc": "Seven quick questions to see if your next order may qualify.", "who": "Importers", "pv": [["Questions", "7"], ["Takes", "2 minutes"], ["Result", "You may qualify"]]}]}, {"id": "clear", "n": "03", "t": "Clear", "d": "At Dar es Salaam port", "h": "Clear your goods", "p": "Have the right papers and the right cash ready when the ship arrives.", "tools": [{"v": "clearing", "title": "Clearing cost estimator", "desc": "Duty, VAT, port, line and agent charges for one container. Plus when each payment falls due.", "who": "Importers", "pv": [["Customs value", "USD 14,500"], ["Duty and VAT", "TZS 18.2m"], ["Cash to have ready", "TZS 21.0m"]]}, {"v": "demurrage", "title": "Demurrage counter", "desc": "What each day at the port costs once free days run out.", "who": "Importers", "pv": [["Free days", "7"], ["40ft per day", "TZS 75,000"], ["Each extra week", "TZS 525,000"]]}, {"v": "docs", "title": "Document checklist", "desc": "The papers your product and supplier country usually need. Plus approvals and a message for your supplier.", "who": "Importers", "pv": [["Product", "General goods"], ["From", "China"], ["Papers", "10 documents"]]}]}, {"id": "repay", "n": "04", "t": "Sell and repay", "d": "Turning stock into cash", "h": "Sell and repay", "p": "Plan repayments around sales and keep your best sellers in stock.", "tools": [{"v": "repay", "title": "Repayment planner", "desc": "Your weekly repayment as a share of weekly sales.", "who": "Importers", "pv": [["Weekly repayment", "TZS 1.88m"], ["Share of sales", "16%"], ["Status", "Comfortable"]]}, {"v": "reorder", "title": "Reorder point calculator", "desc": "When to order again so you never run out of fast sellers.", "who": "Importers", "pv": [["Sold per week", "50 units"], ["Reorder at", "600 units"], ["Order", "600 units"]]}, {"v": "margin", "title": "Product margin calculator", "desc": "Which products make the most money each month.", "who": "Importers", "pv": [["Products", "5"], ["Best earner", "Solar lamps"], ["Profit a month", "TZS 3.78m"]]}]}]};</script>
+<script>window.STAGENAV={"label": "Importer tool stages", "stages": [{"id": "plan", "n": "01", "t": "Plan", "d": "Before you order", "h": "Plan your order", "p": "Know your real costs, timing and container before you pay a deposit.", "tools": [{"href": "trip-planner.html", "title": "Buying trip planner", "desc": "Flights, visa, best months and budget for buying trips abroad.", "who": "Importers", "pv": [["Market", "Guangzhou"], ["Visa", "Apply before travel"], ["Trip budget", "USD 2,335"]]}, {"v": "landed", "title": "Landed cost calculator", "desc": "What one unit really costs in your shop after every charge. Includes valuation and exchange rate checks.", "who": "Importers", "pv": [["Goods (FOB)", "USD 12,000"], ["Landed per unit", "TZS 8,517"], ["Sell at least", "TZS 10,650"]]}, {"v": "timeline", "title": "Order timeline planner", "desc": "Work back from your selling date to know when to pay your supplier. With season presets and holiday risk days.", "who": "Importers", "pv": [["Stock in shop by", "Your date"], ["Route", "China by sea"], ["Pay deposit", "75 days before"]]}, {"v": "container", "title": "Container fit calculator", "desc": "Do your cartons fill a 20ft, a 40ft or a shared container?. Plus the cheapest cost per carton.", "who": "Importers", "pv": [["Cartons", "420"], ["Volume", "45.4 CBM"], ["Best fit", "40ft container"]]}, {"v": "airsea", "title": "Air or sea calculator", "desc": "The full cost of air against sea for your cartons, including the cost of waiting for stock.", "who": "Importers", "pv": [["Cartons", "20"], ["Chargeable weight", "280 kg"], ["Best choice", "Sea"]]}, {"v": "carton", "title": "Carton packing calculator", "desc": "How many units fit in each carton, and a carton size that ships fewer CBM.", "who": "Importers", "pv": [["Units per carton", "60"], ["Space used", "81%"], ["Made to fit", "19% less CBM"]]}]}, {"id": "pay", "n": "02", "t": "Pay", "d": "Paying your supplier", "h": "Pay your supplier", "p": "See the full cost of a supplier payment and what Ramani can fund.", "tools": [{"href": "payment-calculator.html", "title": "Supplier payment calculator", "desc": "The real TZS cost of paying a supplier in any of 165 currencies.", "who": "Importers", "pv": [["Invoice", "USD 12,000"], ["Bank markup", "1.5%"], ["Total", "TZS 32.4m"]]}, {"v": "quote", "title": "Finance and clearing quote", "desc": "One quote for paying your supplier and clearing your goods.", "who": "Importers", "pv": [["You need", "Supplier and clearing"], ["Facilities", "Up to TZS 500m"], ["Reply", "By phone"]]}, {"v": "elig", "title": "Eligibility check", "desc": "Seven quick questions to see if your next order may qualify.", "who": "Importers", "pv": [["Questions", "7"], ["Takes", "2 minutes"], ["Result", "You may qualify"]]}]}, {"id": "clear", "n": "03", "t": "Clear", "d": "At Dar es Salaam port", "h": "Clear your goods", "p": "Have the right papers and the right cash ready when the ship arrives.", "tools": [{"v": "clearing", "title": "Clearing cost estimator", "desc": "Duty, VAT, port, line and agent charges for one container. Plus when each payment falls due.", "who": "Importers", "pv": [["Customs value", "USD 14,500"], ["Duty and VAT", "TZS 18.2m"], ["Cash to have ready", "TZS 21.0m"]]}, {"v": "demurrage", "title": "Demurrage counter", "desc": "What each day at the port costs once free days run out.", "who": "Importers", "pv": [["Free days", "7"], ["40ft per day", "TZS 75,000"], ["Each extra week", "TZS 525,000"]]}, {"v": "docs", "title": "Document checklist", "desc": "The papers your product and supplier country usually need. Plus approvals and a message for your supplier.", "who": "Importers", "pv": [["Product", "General goods"], ["From", "China"], ["Papers", "10 documents"]]}]}, {"id": "repay", "n": "04", "t": "Sell and repay", "d": "Turning stock into cash", "h": "Sell and repay", "p": "Plan repayments around sales and keep your best sellers in stock.", "tools": [{"v": "repay", "title": "Repayment planner", "desc": "Your weekly repayment as a share of weekly sales.", "who": "Importers", "pv": [["Weekly repayment", "TZS 1.88m"], ["Share of sales", "16%"], ["Status", "Comfortable"]]}, {"v": "reorder", "title": "Reorder point calculator", "desc": "When to order again so you never run out of fast sellers.", "who": "Importers", "pv": [["Sold per week", "50 units"], ["Reorder at", "600 units"], ["Order", "600 units"]]}, {"v": "margin", "title": "Product margin calculator", "desc": "Which products make the most money each month.", "who": "Importers", "pv": [["Products", "5"], ["Best earner", "Solar lamps"], ["Profit a month", "TZS 3.78m"]]}]}]};</script>
 <script>
 (function(){
   var C=window.STAGENAV; if(!C) return;
