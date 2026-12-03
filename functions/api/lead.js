@@ -12,7 +12,7 @@ import { autoEmail, sendToPerson } from "../../lib/email.js";
 import { autoSms } from "../../lib/autosms.js";
 import { turnstileOk } from "../../lib/turnstile.js";
 import { fromSubmission, applyFacts } from "../../lib/profile.js";
-import { assignOwner } from "../../lib/assign.js";
+import { assignAndHandOff } from "../../lib/assign.js";
 const core = makeCore(KB);
 
 const ONCE = { tool_lead:1, newsletter:1, community_join:1, registration:1, trip_alerts:1, rate_alert:1,
@@ -153,7 +153,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     try {
       const m = core.mqlScore(await activity(env, person.id));
       await env.DB.prepare("UPDATE people SET mql_score = ?2, stage = CASE WHEN stage = 'lead' AND ?3 = 1 THEN 'MQL' ELSE stage END WHERE id = ?1").bind(person.id, m.score, m.mql ? 1 : 0).run();
-      if (m.mql) await assignOwner(env, person.id); // a new MQL gets a BDM straight away (BDMS setting), so it lands on someone's list
+      if (m.mql) await assignAndHandOff(env, person.id); // a new MQL gets a BDM straight away (BDMS setting) and, when SEMACALL_PUSH is on, goes into SemaCall under that BDM
     } catch {} // before schema_v2.sql is run there is no score column; the lead is still saved
   }
 

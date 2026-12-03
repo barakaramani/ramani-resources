@@ -301,7 +301,7 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
 .sd-p{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:start}
 .sd-p h3{margin:0;font-size:18px}.sd-p .c{font:500 13.5px var(--mono);color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
 .sd-sc{min-width:86px;text-align:center;border-radius:14px;padding:8px 10px;background:var(--sunk)}
-.sd-sc b{display:block;font:600 28px/1.1 var(--mono)}.sd-sc span{font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sd-sc b{display:block;font:600 28px/1.1 var(--mono)}.sd-sc span{display:block;margin-top:2px;font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .sd-sc.mql{background:var(--brand-soft)}.sd-sc.mql b,.sd-sc.mql span{color:var(--brand-text,var(--brand))}
 .sd-why{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .sd-why span{font-size:12.5px;background:var(--sunk);border-radius:6px;padding:3px 8px;color:var(--ink2)}
@@ -322,7 +322,7 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
   <div class="sd-flow">
     <div><b>1. Lead comes in</b>Any tool, download, survey or Uliza Ramani callback</div>
     <div><b>2. Scored once</b>All actions add up to one MQL score per person</div>
-    <div><b>3. Into SemaCall</b>MQLs go to the owner BDM's queue with the brief</div>
+    <div><b>3. Call in SemaCall</b>Each MQL is on its BDM's list; one button copies the number and opens SemaCall</div>
     <div><b>4. After the call</b>Summary, stage and SMS draft, approved by the BDM</div>
   </div>
 </div></section>
@@ -455,7 +455,8 @@ if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Rama
 <script>
 /* Live mode. On the staff site (behind Cloudflare Access) the desk reads the real lead database through /api/desk:
    your own list first, each importer with an MQL score, a profile score out of 10, what we know, what is still unknown,
-   the last call, Uliza questions, a call brief and a way to hand the lead to another BDM. Off the staff site, the test version above stays. */
+   the last call, Uliza questions, a call brief, SMS replies waiting for an answer (sent after the BDM approves),
+   downloads (SemaCall import file, full list for Excel) and a way to hand the lead to another BDM. Off the staff site, the test version above stays. */
 (function(){
   var $=function(i){return document.getElementById(i);};
   function el(t,c,x){ var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; }
@@ -469,6 +470,11 @@ if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Rama
     var sel=el("select"); sel.id="sdOwner"; sel.setAttribute("aria-label","Whose list"); sel.style.cssText="padding:8px 10px;border-radius:8px;border:1px solid #C9D2E3;font:600 14px Inter,system-ui,sans-serif";
     var rt=el("button","hb-btn g sm","Products and routes"), qs=el("button","hb-btn g sm","SMS profile questions"), rf=el("button","hb-btn g sm","Refresh");
     [rt,qs,rf].forEach(function(b){ b.type="button"; }); bar.appendChild(sel); bar.appendChild(rf); bar.appendChild(rt); bar.appendChild(qs);
+    // Downloads: the SemaCall import file (only leads not yet in SemaCall, then marked as exported) and the full list for Excel.
+    var xs=el("a","hb-btn g sm","SemaCall import file"), xf=el("a","hb-btn g sm","Download list (Excel)");
+    xs.title="New leads not yet in SemaCall, ready for SemaCall's Import contacts. They are marked as exported."; xf.title="Everything we know about the importers on this list, as a CSV file for Excel or Google Sheets.";
+    function links(){ xs.href="/api/desk/export?format=semacall&new=1&mark=1&owner="+encodeURIComponent(owner); xf.href="/api/desk/export?format=full&owner="+encodeURIComponent(owner); }
+    links(); bar.appendChild(xs); bar.appendChild(xf); sel.addEventListener("change",links); xs.addEventListener("click",function(){ setTimeout(load,1500); });
     var info=el("div","sd-out"); info.hidden=true; var K=el("div","hb-grid hb-g4"); K.style.marginBottom="16px"; var L=el("div","sd-list");
     wrap.insertBefore(L,$("sdL")); wrap.insertBefore(info,L); wrap.insertBefore(K,info); wrap.insertBefore(bar,K);
     sel.addEventListener("change",function(){ owner=sel.value; load(); }); rf.addEventListener("click",load);
@@ -490,27 +496,59 @@ if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Rama
     var L=document.querySelector(".sd-list:not(#sdL)"); L.replaceChildren(el("p",null,"Loading your list…"));
     api("/api/desk?limit=150&owner="+encodeURIComponent(owner)).then(function(j){ D=j; draw(j); },function(){ L.replaceChildren(el("p",null,"Could not load the list.")); });
   }
+  // "Call in SemaCall": our desk is the call list, SemaCall is the phone. SemaCall has no link that dials a number for us,
+  // so the button copies the number, brings up the SemaCall tab (opening it only if it is not open, so a live call is never
+  // reloaded) and logs who is calling whom (/api/desk/dial). The call result comes back by SemaCall's webhook.
+  var SEMA=(window.RAMANI&&window.RAMANI.semacallUrl)||"https://dashboard.semacall.com/overview";
+  function copyText(t){ if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function(){return true;},function(){return legacyCopy(t);}); return Promise.resolve(legacyCopy(t)); }
+  function legacyCopy(t){ try{ var x=document.createElement("textarea"); x.value=t; x.setAttribute("readonly",""); x.style.cssText="position:fixed;left:-9999px"; document.body.appendChild(x); x.select(); var ok=document.execCommand("copy"); x.remove(); return ok; }catch(e){ return false; } }
+  function openSema(){ var w=null; try{ w=window.open("","semacall"); }catch(e){}
+    if(!w) return false; var fresh=false; try{ fresh=(w.location.href==="about:blank"); }catch(e){ fresh=false; } // cross origin = SemaCall is already open there
+    if(fresh) w.location.href=SEMA; try{ w.focus(); }catch(e){} return true; }
+  function callInSemaCall(p,card,briefBtn){
+    var opened=openSema(), box=card.querySelector(".sd-call")||el("div","sd-out sd-call"); box.hidden=false; box.style.cssText="border-left:4px solid #2563EB;padding-left:12px;margin:10px 0";
+    if(!box.parentNode) card.firstChild.appendChild(box);
+    box.replaceChildren(el("p",null,"Copying the number…"));
+    api("/api/desk/dial",{method:"POST",body:JSON.stringify({person_id:p.id})}).catch(function(){});
+    copyText(p.phone).then(function(ok){
+      box.replaceChildren();
+      var h=el("p",null,(ok?"Number copied: ":"Copy this number: ")+p.phone); h.style.fontWeight="700"; box.appendChild(h);
+      box.appendChild(el("p",null,(opened?"SemaCall is open in another tab. ":"Open SemaCall ("+SEMA.replace(/^https:\/\//,"").split("/")[0]+"). ")+"Press Place a call, paste the number (Cmd+V on Mac, Ctrl+V on Windows) and press Call. The summary and next step come back here after the call."));
+      if(!opened){ var a=el("a","hb-btn g sm","Open SemaCall"); a.href=SEMA; a.target="semacall"; a.rel="noopener"; box.appendChild(a); }
+    });
+    var out=card.lastChild; if(briefBtn&&out&&out.hidden&&!briefBtn.disabled) briefBtn.click(); // have the brief on screen while dialling
+  }
   function draw(j){
     var sel=$("sdOwner"); if(!sel.options.length){ sel.appendChild(new Option("My list","me")); sel.appendChild(new Option("Everyone","all")); (j.bdms||[]).forEach(function(b){ sel.appendChild(new Option(b.name+"'s list",b.email)); }); }
     var L=document.querySelector(".sd-list:not(#sdL)"), K=L.previousSibling.previousSibling; L.replaceChildren(); K.replaceChildren();
     var P=j.people||[], mq=P.filter(function(p){return p.stage==="MQL";}).length, avg=P.length?Math.round(P.reduce(function(a,p){return a+p.profile_score;},0)/P.length*10)/10:0;
     [["Importers",P.length],["MQLs",mq],["Average profile",avg+" / 10"],["Called this week",P.filter(function(p){ return p.last_call&&Date.now()-new Date(p.last_call.at)<7*864e5; }).length]].forEach(function(k){ var d=el("div","hb-kpi"); d.appendChild(el("div","k",k[0])); d.appendChild(el("div","v",String(k[1]))); K.appendChild(d); });
     if(!P.length){ L.appendChild(el("div","sd-empty",owner==="me"?"No importers on your list yet. New MQLs are given to a BDM automatically.":"No importers here yet.")); return; }
+    P=P.slice().sort(function(a,b){ return (b.reply?1:0)-(a.reply?1:0); }); // importers waiting for an SMS answer first
+    var nw=P.filter(function(p){return p.reply;}).length; if(nw){ var bn=el("p","hb-note",nw+(nw===1?" importer is":" importers are")+" waiting for your SMS reply. They are at the top."); bn.style.cssText="font-weight:700;color:#9A3412"; L.appendChild(bn); }
     P.forEach(function(p){
       var c=el("article","hb-card sd-p"), left=el("div"), h=el("h3",null,p.name||"Unknown");
-      if(p.opted_out) h.appendChild(el("span","sd-tag","No SMS")); left.appendChild(h);
+      if(p.opted_out) h.appendChild(el("span","sd-tag","No SMS")); if(p.semacall) h.appendChild(el("span","sd-tag",p.semacall==="pushed"?"In SemaCall":p.semacall==="exported"?"In SemaCall file":"SemaCall failed")); left.appendChild(h);
       var line=el("div","c"); if(p.phone){ var a=el("a",null,p.phone); a.href="tel:"+p.phone; line.appendChild(a); } if(p.owner) line.appendChild(document.createTextNode((p.phone?" · ":"")+"Owner: "+p.owner.split("@")[0])); left.appendChild(line);
       var w=el("div","sd-why"); Object.keys(p.profile||{}).forEach(function(k){ w.appendChild(el("span",null,k+": "+p.profile[k])); }); left.appendChild(w);
       if(p.unknown&&p.unknown.length) left.appendChild(el("p","hb-note","Still to learn: "+p.unknown.slice(0,5).join(", ")));
       if(p.last_call&&p.last_call.summary) left.appendChild(el("p","hb-note","Last call ("+String(p.last_call.at).slice(0,10)+"): "+p.last_call.summary+(p.last_call.next_step?" Next: "+p.last_call.next_step:"")));
       if(p.uliza&&p.uliza.length) left.appendChild(el("p","hb-note","Asked Uliza: "+p.uliza.map(function(q){return "“"+q.question.slice(0,90)+"”";}).join(" ")));
-      var acts=el("div","sd-acts"), b1=el("button","hb-btn sm","Call brief"), give=el("select"); b1.type="button"; acts.appendChild(b1);
+      if(p.reply){ var rb=el("div","sd-out"); rb.style.cssText="border-left:4px solid #EA580C;margin:10px 0;padding-left:12px";
+        rb.appendChild(el("p",null,"Replied by SMS ("+String(p.reply.at).slice(0,16).replace("T"," ")+"): “"+p.reply.text.slice(0,300)+"”"));
+        var ta=el("textarea"); ta.value=p.reply.draft||""; ta.rows=3; ta.setAttribute("aria-label","Your reply to "+(p.name||"this importer")); ta.maxLength=480; ta.style.cssText="width:100%;font:14px Inter,system-ui,sans-serif;padding:8px;border:1px solid #C9D2E3;border-radius:8px";
+        var sb=el("button","hb-btn sm","Send reply by SMS"); sb.type="button"; rb.appendChild(ta); rb.appendChild(sb);
+        sb.addEventListener("click",function(){ if(!ta.value.trim()) return; sb.disabled=true; sb.textContent="Sending…";
+          api("/api/semacall/send-sms",{method:"POST",body:JSON.stringify({call_id:p.reply.call_id,text:ta.value.trim()})}).then(function(){ rb.replaceChildren(el("p",null,"Reply sent.")); },function(){ sb.disabled=false; sb.textContent="Could not send. Try again"; }); });
+        left.appendChild(rb); }
+      var acts=el("div","sd-acts"), b0=el("button","hb-btn sm","Call in SemaCall"), b1=el("button","hb-btn g sm","Call brief"), give=el("select"); b0.type="button"; b1.type="button"; if(p.phone) acts.appendChild(b0); acts.appendChild(b1);
       give.setAttribute("aria-label","Give this lead to"); give.style.cssText="padding:6px 8px;border-radius:8px;border:1px solid #C9D2E3";
       give.appendChild(new Option("Give to…","")); (j.bdms||[]).forEach(function(b){ give.appendChild(new Option(b.name,b.email)); }); if((j.bdms||[]).length) acts.appendChild(give); left.appendChild(acts);
       var sc=el("div","sd-sc"+(p.stage==="MQL"?" mql":"")); sc.appendChild(el("b",null,String(p.mql_score))); sc.appendChild(el("span",null,p.stage)); sc.appendChild(el("span",null,p.profile_score+"/10 known"));
       var out=el("div","sd-out"); out.hidden=true; c.appendChild(left); c.appendChild(sc); c.appendChild(out); L.appendChild(c);
       b1.addEventListener("click",function(){ out.hidden=false; out.replaceChildren(el("p",null,"Writing the brief…")); b1.disabled=true;
         api("/api/brief?person="+encodeURIComponent(p.id)).then(function(r){ out.replaceChildren(); String(r.brief||"").split(/\n+/).forEach(function(t){ out.appendChild(el("p",null,t.replace(/^#+\s*|\*\*/g,""))); }); b1.disabled=false; },function(){ out.replaceChildren(el("p",null,"Could not write the brief.")); b1.disabled=false; }); });
+      b0.addEventListener("click",function(){ callInSemaCall(p,c,b1); });
       give.addEventListener("change",function(){ if(!give.value) return; api("/api/desk",{method:"POST",body:JSON.stringify({person_id:p.id,owner:give.value})}).then(function(){ give.replaceChildren(new Option("Given to "+give.value.split("@")[0],"")); },function(){ give.value=""; }); });
     });
   }

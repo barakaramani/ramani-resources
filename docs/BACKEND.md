@@ -195,7 +195,7 @@ Every importer gets a profile of ten things a BDM needs to know, filled a little
 - **Uliza questions** are tagged with a topic and linked to the person when they already left their phone or email (`questions.person_id`, `questions.topic`).
 - **New MQLs get a BDM automatically** (`lib/assign.js`), by product if a BDM covers it, otherwise to whoever has the fewest new leads this month.
 - **BDM desk** (`/api/desk`, staff): each BDM's own list with MQL score, profile, what is still unknown, the last call and Uliza questions; hand a lead to someone else. `sales-desk.html` uses it automatically when opened behind Cloudflare Access. `/api/desk?view=routes` shows what importers buy and where from, for Iain.
-- **Call brief** (`/api/brief`) now includes the profile, the gaps to ask about, and the person's Uliza questions.
+- **Call brief** (`/api/brief`) includes the profile, the gaps to ask about, and the person's Uliza questions. Since 3 Dec 2026 it is written from rules (`lib/brief.js`), with no AI call: who they are, what they want (their SMS or Uliza question in their own words), why they are an MQL, the last call, three Kiswahili questions for the biggest gaps (the same wording as the SMS questions), a Kiswahili opening line with the BDM's name, and the offer in approved wording. It is instant, free and works before any API key is set. Set `BRIEF_AI = on` (with `ANTHROPIC_API_KEY`) to have Claude write it instead; the rules brief is used if that call fails.
 - **Morning SMS to each BDM** (`/api/desk/digest`): "Habari Francis, una waagizaji 5 wa kupiga leo".
 - **SemaCall Customer pipeline lookup** (`/api/semacall/lookup?phone=`): who is calling, for the BDM's screen.
 
@@ -233,3 +233,67 @@ SELECT field, source, COUNT(*) FROM profile_facts GROUP BY field, source ORDER B
 -- What importers ask Uliza about
 SELECT topic, COUNT(*) FROM questions GROUP BY topic ORDER BY 2 DESC;
 ```
+
+# Lead to SemaCall, and BDM messages only when there is news (schema_v10)
+
+## What it does
+
+- **Morning SMS only when there is news** (`/api/desk/digest`). A BDM gets it only when they have a new lead (last 24 hours), a call back due today, or an importer reply waiting: "Ramani: Habari Francis. Leo una: waagizaji 2 wapya, 1 wa kupigiwa tena, 1 aliyejibu SMS." No news, no SMS. Leads waiting to be called stay on the sales desk.
+- **Instant ping when an importer replies** (`lib/sms.js`, `pingOwner`). When an importer texts Ramani with a question or interest, the owner BDM gets an SMS straight away: "Ramani: Amina (+255...) amejibu SMS: ... Jibu hapa: .../sales-desk". At most one an hour per importer. STOP and number answers to profile questions never ping. Someone with no BDM yet who texts us gets one (lightest load).
+- **Replies on the sales desk.** Importers waiting for an answer are at the top of the BDM's list, with their message and a suggested Kiswahili reply. The BDM edits it and presses Send reply by SMS (Ghala). Nothing goes out without a BDM.
+- **Call in SemaCall, from the sales desk (the daily way).** Our sales desk is the call list and SemaCall is the phone, so leads do not have to be loaded into SemaCall first. The "Call in SemaCall" button on each lead copies the number, brings up the SemaCall tab (it opens one only if none is open, so a live call is never reloaded), shows the call brief, and logs who is calling whom (`POST /api/desk/dial`). The BDM presses Place a call in SemaCall, pastes and calls. SemaCall makes the customer on the first call, and the webhook brings the summary, next step and profile facts back to the desk. When SemaCall's event has no agent email, the call is credited to the BDM who pressed the button in the last 3 hours. Checked on 3 Dec 2026: SemaCall has no link that opens its dialer with a number filled in, and no way to send it contacts other than its import file; if they add a dial link, only `callInSemaCall` in `site/sales-desk.html` changes. The SemaCall URL can be changed with `RAMANI.semacallUrl` in `site/config.js`.
+- **Bulk loading into SemaCall (optional, for outbound campaigns).** Two ways:
+  - **Automatic push**, once SemaCall gives us a contacts API: the moment a lead is assigned it is sent to SemaCall with its BDM (agent id from `BDMS`), tags (stage, product, city, origin) and a short note of what we know. A failed push is saved on the person and retried by `POST /api/semacall/push-pending`.
+  - **SemaCall import file, today**: the sales desk button "SemaCall import file" downloads only the leads not yet in SemaCall and marks them, so tomorrow's file has only new ones. Its columns are the ones SemaCall's Import contacts reads (`phone, name, email, notes`, checked in the SemaCall dashboard on 3 Dec 2026); `owner, owner_email, company, city, tags, ramani_id` become SemaCall custom fields, and the notes start with the BDM's name. In SemaCall: Customers > Import contacts > choose the file. SemaCall adds or updates by phone, so a repeat import makes no duplicates. The manager can download everyone's with "Everyone" selected.
+- **Download list (Excel)**: everything we know about the importers on the list, with the last call and next step, as a CSV for Excel or Google Sheets.
+
+## Files
+
+- `db/schema_v10.sql`: `semacall_status`, `semacall_at`, `semacall_error`, `bdm_pinged_at`, two indexes. Run after `schema_v9.sql`.
+- `lib/assign.js`: `assignAndHandOff` (assign, then push), `bdmByEmail`, a fifth `BDMS` field for the SemaCall agent.
+- `lib/semacall.js`: `semacallPushOn`, `pushPerson`, contact note and tags.
+- `lib/sms.js`: `pingOwner`.
+- `functions/api/desk/digest.js` (news only), `functions/api/desk/index.js` (waiting replies, SemaCall status), `functions/api/semacall/send-sms.js` (answering marks earlier messages answered).
+- New: `functions/api/desk/export.js`, `functions/api/semacall/push-pending.js`, `functions/api/desk/dial.js` (logs a dial from the desk; `functions/api/semacall/webhook.js` uses it to credit the call). Sales desk buttons in `site/sales-desk.html`.
+
+## Setup (Calvin)
+
+1. Run `db/schema_v10.sql` on the production D1 database.
+2. `BDMS` gains an optional fifth field, the BDM's SemaCall agent id or SemaCall login email: `francis@ramani.io | Francis | +2557XXXXXXXX | parts, cosm | <semacall agent>`. All four BDMs need a phone for the pings.
+3. Cloudflare Access already covers `/api/desk*` (the export is under it). Protect `/api/semacall/push-pending` like `/api/semacall/push`; the scheduler can also call it with `x-ramani-secret: <DIGEST_SECRET>`.
+4. Ghala must be able to send SMS (`GHALA_SMS_KEY`, `GHALA_SENDER_ID`) and post replies to `/api/sms/ghala-events` (`GHALA_WEBHOOK_SECRET`), or there are no pings and no replies on the desk.
+5. When SemaCall confirms a contacts API: set `SEMACALL_API_BASE`, `SEMACALL_API_KEY` (Secret), `SEMACALL_LEAD_PATH` and optional `SEMACALL_CAMPAIGN_ID`, check the field names in `pushLead` (`lib/semacall.js`), then set `SEMACALL_PUSH = on`. Run `POST /api/semacall/push-pending {"dry_run": true}` to see what would go, then without `dry_run` to send leads assigned before the switch. Until then, use the SemaCall import file.
+6. Scheduler: keep `POST /api/desk/digest` on weekday mornings; it now sends nothing on quiet days. Optional: `POST /api/semacall/push-pending` every hour to retry failed pushes.
+
+## To confirm with SemaCall
+
+- Is there an API to create or update a contact, set its owner agent, and add it to an outbound campaign? Path, auth header, field names, and how duplicates by phone are handled. (On 3 Dec 2026 the dashboard said its HTTP API, still switched off under Features > Developer API, pulls calls, transcripts and recordings; nothing about writing contacts.)
+- The agent id for each BDM.
+- Whether an imported contact can be given an owner agent (today the BDM is in the notes and in the `owner` custom field).
+- When the Google Sheets app goes live, and whether it can read contacts from a sheet.
+- A link that opens the dialer with a number filled in (for example `/dial?to=+255...`), so the desk button can dial in one click.
+
+# Calls and SMS without AI (the default since 3 Dec 2026)
+
+The sales pipeline no longer needs Claude. Call briefs (`lib/brief.js`), call results and SMS reply drafts (`lib/callrules.js`) are written by rules: free, instant, and working before any API key is set. Claude stays optional, switched on per feature, and if a Claude call fails the rules are used.
+
+## After a call (`/api/semacall/webhook`)
+
+- **Summary:** SemaCall's own AI summary when SemaCall sends one (turn on AI call analytics in SemaCall); otherwise the outcome, call length, the facts learned and any concerns.
+- **Outcome:** from SemaCall's disposition when there is one (no answer, call back, not interested), else from Kiswahili and English words in the transcript ("nipigie kesho", "sitaki", "nitumie", "fomu" and so on). A call under 15 seconds with no transcript is "no answer" and gets its update straight away; an answered call waits for its transcript.
+- **Stage:** interested moves to SQL, talk of the application form moves to application, "not an importer" moves to lost. Stages never move backwards (this now applies to the AI path too).
+- **Next step and date:** by outcome, using the day the importer asked for ("kesho", "wiki ijayo", "mwezi ujao").
+- **Concerns:** price of finance, collateral, trust, timing, paperwork.
+- **Profile facts:** product, origin, city, how they pay, how often, next order, clearing agent, years trading. Taken only when the call names exactly one answer and only for fields we do not know yet, so a BDM's question ("from China?") cannot overwrite what the importer told us.
+- **SMS draft:** a Kiswahili follow up per outcome, signed with the BDM's name, with "kwa tathmini" (subject to assessment) wherever finance is mentioned. The BDM approves it before Ghala sends it.
+
+## When an importer texts (`lib/sms.js`)
+
+A suggested Kiswahili reply by type: interested, a question (price questions get "the cost depends on your order and assessment, your BDM will call"), not interested, or other. The BDM edits and approves it on the sales desk.
+
+## Settings (Calvin)
+
+- Nothing is needed for the rules.
+- Optional: `CALL_AI = on` (call results by Claude), `SMS_AI = on` (SMS drafts by Claude), `BRIEF_AI = on` (briefs by Claude), each with `ANTHROPIC_API_KEY`. Uliza Ramani still uses Claude.
+- In SemaCall, Features > AI call analytics and Call transcripts on, so the webhook gets a summary and a transcript to work from.
+
