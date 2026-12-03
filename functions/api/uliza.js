@@ -6,6 +6,7 @@ import { makeCore } from "../../lib/core.js";
 import { claudeWithTools } from "../../lib/claude.js";
 import { workersAIReady, underDailyCap, factsFor, workersAIAnswer } from "../../lib/workersai.js";
 import { liveRates } from "../../lib/fx.js";
+import { phone } from "../../lib/contact.js";
 
 const core = makeCore(KB);
 
@@ -117,6 +118,13 @@ const TOOLS = [
 ];
 
 // Remove phone numbers, emails and long digit runs before anything reaches the model.
+// A rough topic for each Uliza question, so BDMs and the content team see what importers struggle with. Keyword rules, no AI cost.
+const TOPICS = [["duty_and_tax", /duty|tax|vat|ushuru|kodi|tra\b|hs code/i], ["permits", /permit|tbs|tmda|vibali|kibali|standard|certificate|coc\b|pvoc/i],
+  ["shipping", /ship|freight|container|kontena|cargo|mzigo|air|sea|lcl|cbm|usafirish/i], ["clearing", /clear|port|bandari|demurrage|agent|wakala|release/i],
+  ["paying_suppliers", /pay (my |the )?supplier|payment|kulipa|malipo|transfer|alibaba|yuan|rmb|swift/i], ["finance", /loan|finance|credit|mkopo|ufadhili|fund|capital|mtaji|ramani/i],
+  ["suppliers", /supplier|factory|msambazaji|source|1688|guangzhou|yiwu|scam/i], ["prices_and_fx", /price|bei|rate|dollar|dola|exchange|fx/i], ["selling", /sell|kuuza|customer|wateja|margin|profit|faida/i]];
+function topicOf(q) { for (const [t, rx] of TOPICS) if (rx.test(q)) return t; return "other"; }
+
 const redact = (s) => String(s).replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, "[email]").replace(/(\+?\d[\d\s-]{7,}\d)/g, "[number]");
 
 export async function onRequestPost({ request, env }) {
@@ -128,6 +136,7 @@ export async function onRequestPost({ request, env }) {
   if (body.messages !== undefined && (!Array.isArray(body.messages) || body.messages.length > 40)) return json({ error: "bad_messages" }, 400);
   if (body.lang !== undefined && !["en", "sw"].includes(body.lang)) return json({ error: "bad_lang" }, 400);
   if (body.page !== undefined && (typeof body.page !== "string" || body.page.length > 200)) return json({ error: "bad_page" }, 400);
+  if (body.me !== undefined && (!body.me || typeof body.me !== "object" || Array.isArray(body.me) || String(body.me.phone || "").length > 30 || String(body.me.email || "").length > 200)) return json({ error: "bad_me" }, 400);
   if (!(await turnstileOk(request, env, body.turnstile))) return json({ error: "bot_check_failed" }, 403); // Turnstile, once TURNSTILE_SECRET is set
   let sw = body.lang === "sw";
   let turns = (Array.isArray(body.messages) ? body.messages : []).slice(-10)
@@ -155,6 +164,12 @@ export async function onRequestPost({ request, env }) {
   const qid = "q_" + crypto.randomUUID().slice(0, 18);
   if (env.DB) { // keep the questions: they show what content to make next
     try { await env.DB.prepare("INSERT INTO questions (id, asked_at, page, lang, question) VALUES (?1, ?2, ?3, ?4, ?5)").bind(qid, new Date().toISOString(), String(body.page || "").slice(0, 120), sw ? "sw" : "en", question.slice(0, 1000)).run(); } catch {}
+    // schema_v9.sql: tag the topic, and link the question to the person when they already left their phone or email on a Ramani form.
+    try {
+      const me = body.me || {}, ph = phone(me.phone), em = String(me.email || "").trim().toLowerCase();
+      const who = ph ? await env.DB.prepare("SELECT id FROM people WHERE phone = ?1").bind(ph).first() : (em ? await env.DB.prepare("SELECT id FROM people WHERE email = ?1").bind(em).first() : null);
+      await env.DB.prepare("UPDATE questions SET topic = ?2, person_id = ?3 WHERE id = ?1").bind(qid, topicOf(question), who ? who.id : null).run();
+    } catch {}
   }
   const clean = (t) => fixLinks(String(t).replace(/[—–]/g, ","), sw);
   if (env.ANTHROPIC_API_KEY && env.ANTHROPIC_MODEL) { // 1. Claude, when Ramani adds a key

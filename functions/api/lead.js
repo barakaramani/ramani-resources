@@ -11,13 +11,15 @@ import { activity } from "../../lib/contact.js";
 import { autoEmail, sendToPerson } from "../../lib/email.js";
 import { autoSms } from "../../lib/autosms.js";
 import { turnstileOk } from "../../lib/turnstile.js";
+import { fromSubmission, applyFacts } from "../../lib/profile.js";
+import { assignOwner } from "../../lib/assign.js";
 const core = makeCore(KB);
 
 const ONCE = { tool_lead:1, newsletter:1, community_join:1, registration:1, trip_alerts:1, rate_alert:1,
   freedays_alert:1, partner_review:1, dataroom_request:1, download:"item", download_notify:"item",
   academy_certificate:"item", academy_enroll:"item", importer_survey:1, report_notify:1, meetup_rsvp:"item", meetup_interest:"item" };
 const THIRD = { agent_referral:["client_phone"], bank_referral:["phone"] };
-const ALLOWED = new Set([...Object.keys(ONCE), ...Object.keys(THIRD), "quote_request", "request", "readiness_score", "finance_interest", "import_plan", "invoice_generator", "webinar_topic", "callback_request", "uliza_question", "repay_reminder", "demurrage_alert", "season_alert"]);
+const ALLOWED = new Set([...Object.keys(ONCE), ...Object.keys(THIRD), "quote_request", "request", "readiness_score", "finance_interest", "import_plan", "invoice_generator", "webinar_topic", "callback_request", "uliza_question", "repay_reminder", "demurrage_alert", "season_alert", "result_export", "profile_answer"]);
 
 function phone(p){
   p = String(p || "").replace(/[^\d+]/g, ""); if (p[0] === "+") p = p.slice(1); if (p.startsWith("00")) p = p.slice(2);
@@ -119,11 +121,14 @@ export async function onRequestPost({ request, env, waitUntil }) {
   const r = await env.DB.prepare("INSERT OR IGNORE INTO submissions (id, person_id, type, action_key, page, received_at, data) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)")
     .bind(id("s_"), person.id, type, action, page, now, JSON.stringify(body).slice(0, 20000)).run();
   const duplicate = r.meta.changes === 0;
+  d._page = page.replace(/\.html$/, "").replace(/[^a-z0-9-]/gi, "").slice(0, 80); // the results email and SMS link to this page on our own site
   // Email preferences (needs schema_v3.sql): consent, language and region, then the automatic email for this action.
   try {
     const lang = d.language === "sw" ? "sw" : null, region = d.region ? String(d.region).slice(0, 40) : null;
     await env.DB.prepare("UPDATE people SET email_consent = CASE WHEN ?2 = 1 AND email IS NOT NULL THEN 1 ELSE email_consent END, lang = COALESCE(?3, lang), region = COALESCE(?4, region) WHERE id = ?1")
       .bind(person.id, d.marketing_consent === true && !third ? 1 : 0, lang, region).run();
+    // Marketing SMS consent (schema_v9.sql): a ticked box on a form that took their phone number.
+    if (d.marketing_consent === true && !third && ph) await env.DB.prepare("UPDATE people SET sms_consent = 1 WHERE id = ?1 AND opt_out = 0").bind(person.id).run().catch(() => {});
     const mail = !duplicate && !third && autoEmail(env, type, d, lang || "en");
     if (mail) {
       const send = (async () => {
@@ -135,6 +140,10 @@ export async function onRequestPost({ request, env, waitUntil }) {
       if (waitUntil) waitUntil(send); else await send;
     }
   } catch {}
+  // The importer profile (schema_v9.sql): read what this action tells us (tool inputs, form answers) into the ten profile fields.
+  // Referrals describe someone else's client, so they are skipped.
+  if (!third) { try { await applyFacts(env, person.id, fromSubmission(type, d), now); } catch {} }
+
   // Confirmation SMS by Ghala for the actions we promise by SMS (alerts, reminders, estimates, call backs). See lib/autosms.js.
   if (!third) {
     const sms = autoSms(env, core, { type, data: d, personId: person.id, duplicate }).catch(() => {});
@@ -144,6 +153,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
     try {
       const m = core.mqlScore(await activity(env, person.id));
       await env.DB.prepare("UPDATE people SET mql_score = ?2, stage = CASE WHEN stage = 'lead' AND ?3 = 1 THEN 'MQL' ELSE stage END WHERE id = ?1").bind(person.id, m.score, m.mql ? 1 : 0).run();
+      if (m.mql) await assignOwner(env, person.id); // a new MQL gets a BDM straight away (BDMS setting), so it lands on someone's list
     } catch {} // before schema_v2.sql is run there is no score column; the lead is still saved
   }
 
