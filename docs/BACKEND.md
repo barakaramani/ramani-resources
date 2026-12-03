@@ -195,7 +195,7 @@ Every importer gets a profile of ten things a BDM needs to know, filled a little
 - **Uliza questions** are tagged with a topic and linked to the person when they already left their phone or email (`questions.person_id`, `questions.topic`).
 - **New MQLs get a BDM automatically** (`lib/assign.js`), by product if a BDM covers it, otherwise to whoever has the fewest new leads this month.
 - **BDM desk** (`/api/desk`, staff): each BDM's own list with MQL score, profile, what is still unknown, the last call and Uliza questions; hand a lead to someone else. `sales-desk.html` uses it automatically when opened behind Cloudflare Access. `/api/desk?view=routes` shows what importers buy and where from, for Iain.
-- **Call brief** (`/api/brief`) now includes the profile, the gaps to ask about, and the person's Uliza questions.
+- **Call brief** (`/api/brief`) includes the profile, the gaps to ask about, and the person's Uliza questions. Since 3 Dec 2026 it is written from rules (`lib/brief.js`), with no AI call: who they are, what they want (their SMS or Uliza question in their own words), why they are an MQL, the last call, three Kiswahili questions for the biggest gaps (the same wording as the SMS questions), a Kiswahili opening line with the BDM's name, and the offer in approved wording. It is instant, free and works before any API key is set. Set `BRIEF_AI = on` (with `ANTHROPIC_API_KEY`) to have Claude write it instead; the rules brief is used if that call fails.
 - **Morning SMS to each BDM** (`/api/desk/digest`): "Habari Francis, una waagizaji 5 wa kupiga leo".
 - **SemaCall Customer pipeline lookup** (`/api/semacall/lookup?phone=`): who is calling, for the BDM's screen.
 
