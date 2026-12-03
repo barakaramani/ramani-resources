@@ -2013,7 +2013,7 @@ a.btn{text-decoration:none;display:inline-block}
   document.head.appendChild(css);
 
   var bar=document.createElement("div"); bar.className="lg-bar"; bar.setAttribute("role","region"); bar.setAttribute("aria-label","See your results");
-  var bt=document.createElement("span"); bt.textContent=C.bar||"Free tool. Leave your email and phone to see your results.";
+  var bt=document.createElement("span"); bt.textContent=C.bar||"Free tool. Leave your phone number to see your results.";
   var bb=document.createElement("button"); bb.type="button"; bb.textContent="See my results";
   bar.appendChild(bt); bar.appendChild(bb); bar.hidden=true; document.body.appendChild(bar);
 
@@ -2022,8 +2022,8 @@ a.btn{text-decoration:none;display:inline-block}
     '<h2 id="lg-t"></h2><p id="lg-p"></p>'+
     '<form novalidate id="lg-f">'+
     '<label class="l">Full name<input type="text" id="lg-name" autocomplete="name"></label>'+
-    '<label class="l"><span id="lg-el">Email</span><input type="email" id="lg-email" autocomplete="email"></label>'+
     '<label class="l">Phone number<input type="tel" id="lg-phone" inputmode="tel" autocomplete="tel" placeholder="+255 7xx xxx xxx"></label>'+
+    '<label class="l"><span id="lg-el">Email (optional)</span><input type="email" id="lg-email" autocomplete="email"></label>'+
     '<label class="c"><input type="checkbox" id="lg-ok"><span>Yes, Ramani may also send me tips, new tools and offers by email and SMS. Optional. I can unsubscribe at any time.</span></label>'+
     '<span class="lg-pn">We use your details to give you your results and to answer your requests. <a id="lg-priv" target="_blank" rel="noopener">How Ramani uses your data</a></span>'+
     '<span class="err" id="lg-err" aria-live="polite"></span>'+
@@ -2060,7 +2060,7 @@ a.btn{text-decoration:none;display:inline-block}
     var name=$("lg-name").value.trim(), email=$("lg-email").value.trim().toLowerCase(), phone=$("lg-phone").value.replace(/[\s()-]/g,""), err="";
     var dom=email.split("@")[1]||"";
     if(!name) err="Enter your name.";
-    else if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) err="Enter a valid email address.";
+    else if((email||C.workEmail)&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) err=C.workEmail?"Enter your work email address.":"Check your email address, or leave it empty.";
     else if(C.workEmail&&FREE.indexOf(dom)>=0) err="Please use your work email, not a personal "+dom+" address.";
     else if(!/^\+?\d{9,15}$/.test(phone)) err="Enter your phone number, for example +255 712 345 678.";
     $("lg-err").textContent=err;

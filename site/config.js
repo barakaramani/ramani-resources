@@ -78,3 +78,71 @@ RAMANI.turnstileSiteKey = "0x4AAAAAAGQRZBKSEnEewVKg";
     return plain.apply(window, arguments);
   };
 })();
+
+// Importer insights. Two small additions to every form post, without changing each page:
+//  1. tool_context: what the visitor typed into the tool on this page (product, origin, order value and so on),
+//     so a lead carries its trade route and product, not just a name and phone. Contact fields are never read here.
+//  2. Uliza Ramani questions carry the visitor's own phone or email when they already left it on a Ramani form,
+//     so a BDM can see what they asked. Nothing is sent for visitors we do not know.
+// It also loads /insights.js, the one tap profile question (one short question per visit, never a long form).
+(function () {
+  if (!window.fetch || !window.JSON) return;
+  var SKIP_KEY = /name|phone|email|mail|simu|jina|whatsapp|tin\b|nida|password|card|account|otp|code/;
+  // Only fields the visitor changed themselves count: example values a tool starts with are not the visitor's data.
+  var touched = typeof WeakSet === "function" ? new WeakSet() : null;
+  function mark(e) { if (touched && e.isTrusted && e.target && e.target.tagName) touched.add(e.target); }
+  document.addEventListener("input", mark, true); document.addEventListener("change", mark, true);
+  function labelOf(e) {
+    var t = "";
+    try {
+      if (e.labels && e.labels[0]) { var c = e.labels[0].cloneNode(true); [].forEach.call(c.querySelectorAll("input,select,textarea,option"), function (x) { x.remove(); }); t = c.textContent; }
+      if (!t) t = e.getAttribute("aria-label") || e.getAttribute("placeholder") || e.name || e.id || "";
+    } catch (x) {}
+    return String(t).replace(/\s+/g, " ").replace(/\*/g, "").trim().slice(0, 60);
+  }
+  function context() {
+    try {
+      var root = document.querySelector("main") || document.body, els = root.querySelectorAll("input,select,textarea"), out = {}, n = 0;
+      for (var i = 0; i < els.length && n < 30; i++) {
+        var e = els[i], ty = String(e.type || "").toLowerCase();
+        if (e.disabled || /hidden|password|email|tel|file|submit|button|reset|search/.test(ty)) continue;
+        if (!touched || !touched.has(e)) continue;
+        if ((ty === "checkbox" || ty === "radio") && !e.checked) continue;
+        if (e.closest && e.closest(".lg-back,.sm-back,#rg-q,[data-noctx],[role=dialog]")) continue;
+        if (e.form && e.form.querySelector("input[type=tel],input[type=email]")) continue; // a contact form, not a tool
+        var lab = labelOf(e), key = String((ty === "radio" ? e.name : e.id || e.name) || lab).toLowerCase().replace(/[^a-z0-9_.-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 50);
+        if (!key || SKIP_KEY.test(key + " " + lab.toLowerCase())) continue;
+        var v = e.tagName === "SELECT" ? (e.options[e.selectedIndex] ? e.options[e.selectedIndex].text + " [" + e.value + "]" : e.value)
+          : (ty === "checkbox" || ty === "radio") ? (lab || e.value) : e.value;
+        v = String(v == null ? "" : v).replace(/\s+/g, " ").trim(); if (!v) continue;
+        if (out[key]) key = (key + "_" + n).slice(0, 58);
+        out[key] = (lab && ty !== "radio" && ty !== "checkbox" ? lab + ": " : (ty === "radio" ? (e.name || "choice") + ": " : "")) + v.slice(0, 100); n++;
+      }
+      return n ? { page: (location.pathname.split("/").pop() || "index").slice(0, 80), fields: out } : null;
+    } catch (x) { return null; }
+  }
+  RAMANI.toolContext = context;
+  var inner = window.fetch;
+  window.fetch = function (u, o) {
+    try {
+      var url = typeof u === "string" ? u : (u && u.url) || "";
+      var path = url.indexOf(location.origin) === 0 ? url.slice(location.origin.length) : url;
+      if (o && String(o.method || "").toUpperCase() === "POST" && typeof o.body === "string" && (path === RAMANI.endpoint || path === RAMANI.brainEndpoint)) {
+        var b = JSON.parse(o.body), changed = false;
+        if (path === RAMANI.endpoint && b && b.data && typeof b.data === "object" && !b.data.tool_context && !/^(newsletter|semacall_|call_logged|profile_answer)/.test(b.type || "")) {
+          var c = context(); if (c) { b.data.tool_context = c; changed = true; }
+        }
+        if (path === RAMANI.brainEndpoint && b && !b.me) {
+          var me = RAMANI.people && RAMANI.people.me && RAMANI.people.me();
+          if (me && (me.phone || me.email)) { b.me = { phone: me.phone || "", email: me.email || "" }; changed = true; }
+        }
+        if (changed) { var s = JSON.stringify(b); if (s.length < 18000) { var o2 = {}; for (var k in o) o2[k] = o[k]; o2.body = s; return inner.call(window, u, o2); } }
+      }
+    } catch (x) {}
+    return inner.apply(window, arguments);
+  };
+  if (!/sales-desk|admin|learn-admin/.test(location.pathname)) {
+    var go = function () { var s = document.createElement("script"); s.src = "/insights.js"; s.defer = true; document.head.appendChild(s); };
+    if (document.head) go(); else document.addEventListener("DOMContentLoaded", go);
+  }
+})();

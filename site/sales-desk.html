@@ -452,4 +452,68 @@ if(!n){o.style.color="var(--warn,#a35208)";o.textContent="Please enter your name
 if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){o.style.color="var(--warn,#a35208)";o.textContent="Please enter a valid email address.";return;}
 var done=function(r){o.style.color="var(--brand,#04C401)";o.textContent=(r&&r.duplicate)?"This email is already subscribed. You will keep getting the newsletter every Monday.":"Thank you, "+n+". Our next newsletter reaches your inbox on Monday. Test version: saved to the test inbox only.";f.reset();};
 if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Ramani newsletter",name:n,email:m,marketing_consent:true}).then(done,done);else done();});})();</script>
+<script>
+/* Live mode. On the staff site (behind Cloudflare Access) the desk reads the real lead database through /api/desk:
+   your own list first, each importer with an MQL score, a profile score out of 10, what we know, what is still unknown,
+   the last call, Uliza questions, a call brief and a way to hand the lead to another BDM. Off the staff site, the test version above stays. */
+(function(){
+  var $=function(i){return document.getElementById(i);};
+  function el(t,c,x){ var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; }
+  function api(path,opt){ return fetch(path,Object.assign({credentials:"same-origin",headers:{"Content-Type":"application/json"}},opt||{})).then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); }); }
+  var owner="me", D=null;
+  api("/api/desk?owner=me&limit=1").then(function(){ start(); },function(){ /* not signed in as staff: keep the test version */ });
+  function start(){
+    var eb=document.querySelector(".sd-hero .cm-eb"); if(eb) eb.textContent="Internal · BDM sales desk (live)";
+    ["sdK","sdL"].forEach(function(i){ if($(i)) $(i).hidden=true; }); var acts=$("sdOnly")&&$("sdOnly").parentNode; if(acts) acts.hidden=true;
+    var wrap=$("sdL").parentNode, bar=el("div","hb-acts"); bar.style.marginBottom="14px";
+    var sel=el("select"); sel.id="sdOwner"; sel.setAttribute("aria-label","Whose list"); sel.style.cssText="padding:8px 10px;border-radius:8px;border:1px solid #C9D2E3;font:600 14px Inter,system-ui,sans-serif";
+    var rt=el("button","hb-btn g sm","Products and routes"), qs=el("button","hb-btn g sm","SMS profile questions"), rf=el("button","hb-btn g sm","Refresh");
+    [rt,qs,rf].forEach(function(b){ b.type="button"; }); bar.appendChild(sel); bar.appendChild(rf); bar.appendChild(rt); bar.appendChild(qs);
+    var info=el("div","sd-out"); info.hidden=true; var K=el("div","hb-grid hb-g4"); K.style.marginBottom="16px"; var L=el("div","sd-list");
+    wrap.insertBefore(L,$("sdL")); wrap.insertBefore(info,L); wrap.insertBefore(K,info); wrap.insertBefore(bar,K);
+    sel.addEventListener("change",function(){ owner=sel.value; load(); }); rf.addEventListener("click",load);
+    rt.addEventListener("click",function(){ info.hidden=false; info.replaceChildren(el("p",null,"Loading…")); api("/api/desk?view=routes").then(function(j){
+      info.replaceChildren(el("h3",null,"What importers buy, and where from")); var t=j.totals||{}; info.appendChild(el("p","hb-note",(t.people||0)+" people, "+(t.with_profile||0)+" with some profile, average "+(t.avg_profile||0)+" of 10 known."));
+      var tb=el("table"); tb.style.cssText="width:100%;border-collapse:collapse;font-size:14px"; var hr=el("tr"); ["Product","Origin","Importers","Qualified","Average order"].forEach(function(h){ var th=el("th",null,h); th.style.cssText="text-align:left;border-bottom:1px solid #D9DDE7;padding:6px"; hr.appendChild(th); }); tb.appendChild(hr);
+      (j.routes||[]).forEach(function(r){ var tr=el("tr"); [r.product,r.origin,r.importers,r.qualified,r.avg_order_usd?"USD "+Number(r.avg_order_usd).toLocaleString("en-US"):""].forEach(function(v){ var td=el("td",null,String(v==null?"":v)); td.style.cssText="padding:6px;border-bottom:1px solid #EEF1F6"; tr.appendChild(td); }); tb.appendChild(tr); });
+      info.appendChild(tb); },function(){ info.replaceChildren(el("p",null,"Could not load the routes.")); }); });
+    qs.addEventListener("click",function(){ info.hidden=false; info.replaceChildren(el("p",null,"Checking who gets a question this week…"));
+      api("/api/profile/ask",{method:"POST",body:JSON.stringify({dry_run:true,limit:50})}).then(function(j){
+        info.replaceChildren(el("h3",null,"SMS profile questions")); info.appendChild(el("p",null,(j.sent||0)+" importers would get one Kiswahili question this week, answered with a number. Only people who agreed to SMS, at most one question a week each."));
+        (j.items||[]).slice(0,3).forEach(function(x){ info.appendChild(el("p","hb-note",(x.name||"Importer")+": "+x.text)); });
+        if(j.sent){ var go=el("button","hb-btn sm","Send "+j.sent+" questions now"); go.type="button"; info.appendChild(go);
+          go.addEventListener("click",function(){ go.disabled=true; go.textContent="Sending…"; api("/api/profile/ask",{method:"POST",body:JSON.stringify({limit:50})}).then(function(r){ go.textContent="Sent "+r.sent+(r.failed?", "+r.failed+" failed":""); },function(){ go.textContent="Could not send. Is Ghala SMS set up?"; }); }); }
+      },function(){ info.replaceChildren(el("p",null,"Could not check. Is the database updated to schema_v9?")); }); });
+    load();
+  }
+  function load(){
+    var L=document.querySelector(".sd-list:not(#sdL)"); L.replaceChildren(el("p",null,"Loading your list…"));
+    api("/api/desk?limit=150&owner="+encodeURIComponent(owner)).then(function(j){ D=j; draw(j); },function(){ L.replaceChildren(el("p",null,"Could not load the list.")); });
+  }
+  function draw(j){
+    var sel=$("sdOwner"); if(!sel.options.length){ sel.appendChild(new Option("My list","me")); sel.appendChild(new Option("Everyone","all")); (j.bdms||[]).forEach(function(b){ sel.appendChild(new Option(b.name+"'s list",b.email)); }); }
+    var L=document.querySelector(".sd-list:not(#sdL)"), K=L.previousSibling.previousSibling; L.replaceChildren(); K.replaceChildren();
+    var P=j.people||[], mq=P.filter(function(p){return p.stage==="MQL";}).length, avg=P.length?Math.round(P.reduce(function(a,p){return a+p.profile_score;},0)/P.length*10)/10:0;
+    [["Importers",P.length],["MQLs",mq],["Average profile",avg+" / 10"],["Called this week",P.filter(function(p){ return p.last_call&&Date.now()-new Date(p.last_call.at)<7*864e5; }).length]].forEach(function(k){ var d=el("div","hb-kpi"); d.appendChild(el("div","k",k[0])); d.appendChild(el("div","v",String(k[1]))); K.appendChild(d); });
+    if(!P.length){ L.appendChild(el("div","sd-empty",owner==="me"?"No importers on your list yet. New MQLs are given to a BDM automatically.":"No importers here yet.")); return; }
+    P.forEach(function(p){
+      var c=el("article","hb-card sd-p"), left=el("div"), h=el("h3",null,p.name||"Unknown");
+      if(p.opted_out) h.appendChild(el("span","sd-tag","No SMS")); left.appendChild(h);
+      var line=el("div","c"); if(p.phone){ var a=el("a",null,p.phone); a.href="tel:"+p.phone; line.appendChild(a); } if(p.owner) line.appendChild(document.createTextNode((p.phone?" · ":"")+"Owner: "+p.owner.split("@")[0])); left.appendChild(line);
+      var w=el("div","sd-why"); Object.keys(p.profile||{}).forEach(function(k){ w.appendChild(el("span",null,k+": "+p.profile[k])); }); left.appendChild(w);
+      if(p.unknown&&p.unknown.length) left.appendChild(el("p","hb-note","Still to learn: "+p.unknown.slice(0,5).join(", ")));
+      if(p.last_call&&p.last_call.summary) left.appendChild(el("p","hb-note","Last call ("+String(p.last_call.at).slice(0,10)+"): "+p.last_call.summary+(p.last_call.next_step?" Next: "+p.last_call.next_step:"")));
+      if(p.uliza&&p.uliza.length) left.appendChild(el("p","hb-note","Asked Uliza: "+p.uliza.map(function(q){return "“"+q.question.slice(0,90)+"”";}).join(" ")));
+      var acts=el("div","sd-acts"), b1=el("button","hb-btn sm","Call brief"), give=el("select"); b1.type="button"; acts.appendChild(b1);
+      give.setAttribute("aria-label","Give this lead to"); give.style.cssText="padding:6px 8px;border-radius:8px;border:1px solid #C9D2E3";
+      give.appendChild(new Option("Give to…","")); (j.bdms||[]).forEach(function(b){ give.appendChild(new Option(b.name,b.email)); }); if((j.bdms||[]).length) acts.appendChild(give); left.appendChild(acts);
+      var sc=el("div","sd-sc"+(p.stage==="MQL"?" mql":"")); sc.appendChild(el("b",null,String(p.mql_score))); sc.appendChild(el("span",null,p.stage)); sc.appendChild(el("span",null,p.profile_score+"/10 known"));
+      var out=el("div","sd-out"); out.hidden=true; c.appendChild(left); c.appendChild(sc); c.appendChild(out); L.appendChild(c);
+      b1.addEventListener("click",function(){ out.hidden=false; out.replaceChildren(el("p",null,"Writing the brief…")); b1.disabled=true;
+        api("/api/brief?person="+encodeURIComponent(p.id)).then(function(r){ out.replaceChildren(); String(r.brief||"").split(/\n+/).forEach(function(t){ out.appendChild(el("p",null,t.replace(/^#+\s*|\*\*/g,""))); }); b1.disabled=false; },function(){ out.replaceChildren(el("p",null,"Could not write the brief.")); b1.disabled=false; }); });
+      give.addEventListener("change",function(){ if(!give.value) return; api("/api/desk",{method:"POST",body:JSON.stringify({person_id:p.id,owner:give.value})}).then(function(){ give.replaceChildren(new Option("Given to "+give.value.split("@")[0],"")); },function(){ give.value=""; }); });
+    });
+  }
+})();
+</script>
 </body></html>
