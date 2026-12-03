@@ -1,6 +1,6 @@
 // GET  /api/desk?owner=me|all|<email>&stage=MQL&q=&limit=  ·  Staff only (Cloudflare Access).
 //      The BDM list: one row per importer with MQL score, profile score, the profile in plain words, what is still unknown,
-//      the last call and the last Uliza questions. "owner=me" (the default) is the signed in BDM's own list.
+//      the last call, the last Uliza questions, an SMS reply waiting for an answer, and whether the lead is in SemaCall. "owner=me" (the default) is the signed in BDM's own list.
 // GET  /api/desk?view=routes  ·  What importers buy and where from (for management): counts by product and origin.
 // POST /api/desk {person_id, owner}  ·  Give a lead to another BDM (owner = an email from BDMS, or "" to unassign).
 import { json, staff } from "../../../lib/contact.js";
@@ -26,18 +26,21 @@ export async function onRequestGet({ request, env }) {
   args.push(limit);
   const r = await env.DB.prepare("SELECT * FROM people" + (where.length ? " WHERE " + where.join(" AND ") : "") + " ORDER BY (stage = 'MQL') DESC, mql_score DESC, last_seen DESC LIMIT ?" + args.length).bind(...args).all();
   const list = r.results || [], ids = list.map((p) => p.id);
-  const lastCall = {}, asked = {};
+  const lastCall = {}, asked = {}, waiting = {};
   if (ids.length) {
     const marks = ids.map((_, i) => "?" + (i + 1)).join(",");
     const c = await env.DB.prepare("SELECT person_id, at, channel, summary, outcome, next_step, next_date FROM calls WHERE person_id IN (" + marks + ") AND (channel = 'call' OR outcome = 'profile_answer') ORDER BY at DESC").bind(...ids).all();
     for (const x of c.results || []) if (!lastCall[x.person_id] && x.channel === "call") lastCall[x.person_id] = x;
     const qs = await env.DB.prepare("SELECT person_id, asked_at, question, topic FROM questions WHERE person_id IN (" + marks + ") ORDER BY asked_at DESC").bind(...ids).all().catch(() => ({ results: [] }));
+    // An importer's SMS reply still waiting for the BDM to approve the suggested answer (schema_v10 index; works without it).
+    const w = await env.DB.prepare("SELECT id, person_id, at, transcript, sms_draft FROM calls WHERE person_id IN (" + marks + ") AND channel = 'sms' AND direction = 'inbound' AND sms_status = 'draft' ORDER BY at DESC").bind(...ids).all().catch(() => ({ results: [] }));
+    for (const x of w.results || []) if (!waiting[x.person_id]) waiting[x.person_id] = { call_id: x.id, at: x.at, text: x.transcript || "", draft: x.sms_draft || "" };
     for (const x of qs.results || []) { (asked[x.person_id] = asked[x.person_id] || []); if (asked[x.person_id].length < 3) asked[x.person_id].push({ at: x.asked_at, question: x.question, topic: x.topic }); }
   }
   return json({ ok: true, me: who, owner, bdms: bdms(env).map((b) => ({ email: b.email, name: b.name })), labels: LABELS,
     people: list.map((p) => ({ id: p.id, name: p.name || "", phone: p.phone || "", email: p.email || "", stage: p.stage, mql_score: p.mql_score, profile_score: p.profile_score || 0,
       owner: p.owner_bdm || "", last_seen: p.last_seen, opted_out: !!p.opt_out, profile: describe(p), unknown: missing(p).map((k) => LABELS[k]),
-      last_call: lastCall[p.id] || null, uliza: asked[p.id] || [] })) });
+      last_call: lastCall[p.id] || null, uliza: asked[p.id] || [], reply: waiting[p.id] || null, semacall: p.semacall_status || "" })) });
 }
 
 export async function onRequestPost({ request, env }) {
