@@ -322,7 +322,7 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
   <div class="sd-flow">
     <div><b>1. Lead comes in</b>Any tool, download, survey or Uliza Ramani callback</div>
     <div><b>2. Scored once</b>All actions add up to one MQL score per person</div>
-    <div><b>3. Into SemaCall</b>MQLs go to the owner BDM's queue with the brief</div>
+    <div><b>3. Call in SemaCall</b>Each MQL is on its BDM's list; one button copies the number and opens SemaCall</div>
     <div><b>4. After the call</b>Summary, stage and SMS draft, approved by the BDM</div>
   </div>
 </div></section>
@@ -496,6 +496,28 @@ if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Rama
     var L=document.querySelector(".sd-list:not(#sdL)"); L.replaceChildren(el("p",null,"Loading your list…"));
     api("/api/desk?limit=150&owner="+encodeURIComponent(owner)).then(function(j){ D=j; draw(j); },function(){ L.replaceChildren(el("p",null,"Could not load the list.")); });
   }
+  // "Call in SemaCall": our desk is the call list, SemaCall is the phone. SemaCall has no link that dials a number for us,
+  // so the button copies the number, brings up the SemaCall tab (opening it only if it is not open, so a live call is never
+  // reloaded) and logs who is calling whom (/api/desk/dial). The call result comes back by SemaCall's webhook.
+  var SEMA=(window.RAMANI&&window.RAMANI.semacallUrl)||"https://dashboard.semacall.com/overview";
+  function copyText(t){ if(navigator.clipboard&&navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(function(){return true;},function(){return legacyCopy(t);}); return Promise.resolve(legacyCopy(t)); }
+  function legacyCopy(t){ try{ var x=document.createElement("textarea"); x.value=t; x.setAttribute("readonly",""); x.style.cssText="position:fixed;left:-9999px"; document.body.appendChild(x); x.select(); var ok=document.execCommand("copy"); x.remove(); return ok; }catch(e){ return false; } }
+  function openSema(){ var w=null; try{ w=window.open("","semacall"); }catch(e){}
+    if(!w) return false; var fresh=false; try{ fresh=(w.location.href==="about:blank"); }catch(e){ fresh=false; } // cross origin = SemaCall is already open there
+    if(fresh) w.location.href=SEMA; try{ w.focus(); }catch(e){} return true; }
+  function callInSemaCall(p,card,briefBtn){
+    var opened=openSema(), box=card.querySelector(".sd-call")||el("div","sd-out sd-call"); box.hidden=false; box.style.cssText="border-left:4px solid #2563EB;padding-left:12px;margin:10px 0";
+    if(!box.parentNode) card.firstChild.appendChild(box);
+    box.replaceChildren(el("p",null,"Copying the number…"));
+    api("/api/desk/dial",{method:"POST",body:JSON.stringify({person_id:p.id})}).catch(function(){});
+    copyText(p.phone).then(function(ok){
+      box.replaceChildren();
+      var h=el("p",null,(ok?"Number copied: ":"Copy this number: ")+p.phone); h.style.fontWeight="700"; box.appendChild(h);
+      box.appendChild(el("p",null,(opened?"SemaCall is open in another tab. ":"Open SemaCall ("+SEMA.replace(/^https:\/\//,"").split("/")[0]+"). ")+"Press Place a call, paste the number (Cmd+V on Mac, Ctrl+V on Windows) and press Call. The summary and next step come back here after the call."));
+      if(!opened){ var a=el("a","hb-btn g sm","Open SemaCall"); a.href=SEMA; a.target="semacall"; a.rel="noopener"; box.appendChild(a); }
+    });
+    var out=card.lastChild; if(briefBtn&&out&&out.hidden&&!briefBtn.disabled) briefBtn.click(); // have the brief on screen while dialling
+  }
   function draw(j){
     var sel=$("sdOwner"); if(!sel.options.length){ sel.appendChild(new Option("My list","me")); sel.appendChild(new Option("Everyone","all")); (j.bdms||[]).forEach(function(b){ sel.appendChild(new Option(b.name+"'s list",b.email)); }); }
     var L=document.querySelector(".sd-list:not(#sdL)"), K=L.previousSibling.previousSibling; L.replaceChildren(); K.replaceChildren();
@@ -519,13 +541,14 @@ if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Rama
         sb.addEventListener("click",function(){ if(!ta.value.trim()) return; sb.disabled=true; sb.textContent="Sending…";
           api("/api/semacall/send-sms",{method:"POST",body:JSON.stringify({call_id:p.reply.call_id,text:ta.value.trim()})}).then(function(){ rb.replaceChildren(el("p",null,"Reply sent.")); },function(){ sb.disabled=false; sb.textContent="Could not send. Try again"; }); });
         left.appendChild(rb); }
-      var acts=el("div","sd-acts"), b1=el("button","hb-btn sm","Call brief"), give=el("select"); b1.type="button"; acts.appendChild(b1);
+      var acts=el("div","sd-acts"), b0=el("button","hb-btn sm","Call in SemaCall"), b1=el("button","hb-btn g sm","Call brief"), give=el("select"); b0.type="button"; b1.type="button"; if(p.phone) acts.appendChild(b0); acts.appendChild(b1);
       give.setAttribute("aria-label","Give this lead to"); give.style.cssText="padding:6px 8px;border-radius:8px;border:1px solid #C9D2E3";
       give.appendChild(new Option("Give to…","")); (j.bdms||[]).forEach(function(b){ give.appendChild(new Option(b.name,b.email)); }); if((j.bdms||[]).length) acts.appendChild(give); left.appendChild(acts);
       var sc=el("div","sd-sc"+(p.stage==="MQL"?" mql":"")); sc.appendChild(el("b",null,String(p.mql_score))); sc.appendChild(el("span",null,p.stage)); sc.appendChild(el("span",null,p.profile_score+"/10 known"));
       var out=el("div","sd-out"); out.hidden=true; c.appendChild(left); c.appendChild(sc); c.appendChild(out); L.appendChild(c);
       b1.addEventListener("click",function(){ out.hidden=false; out.replaceChildren(el("p",null,"Writing the brief…")); b1.disabled=true;
         api("/api/brief?person="+encodeURIComponent(p.id)).then(function(r){ out.replaceChildren(); String(r.brief||"").split(/\n+/).forEach(function(t){ out.appendChild(el("p",null,t.replace(/^#+\s*|\*\*/g,""))); }); b1.disabled=false; },function(){ out.replaceChildren(el("p",null,"Could not write the brief.")); b1.disabled=false; }); });
+      b0.addEventListener("click",function(){ callInSemaCall(p,c,b1); });
       give.addEventListener("change",function(){ if(!give.value) return; api("/api/desk",{method:"POST",body:JSON.stringify({person_id:p.id,owner:give.value})}).then(function(){ give.replaceChildren(new Option("Given to "+give.value.split("@")[0],"")); },function(){ give.value=""; }); });
     });
   }
