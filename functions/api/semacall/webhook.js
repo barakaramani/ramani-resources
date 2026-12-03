@@ -1,11 +1,34 @@
-// POST /api/semacall/webhook  ·  SemaCall tells us about finished calls and incoming SMS.
-// Set the same secret in SemaCall and in env.SEMACALL_WEBHOOK_SECRET; SemaCall sends it as the x-ramani-secret header (or ?secret=).
+// POST /api/semacall/webhook  ·  SemaCall tells us about calls (and SMS, if SemaCall ever sends them).
+// In SemaCall: Settings > Developers > Webhooks > Add endpoint, URL https://<site>/api/semacall/webhook?secret=<SEMACALL_WEBHOOK_SECRET>,
+// events call.ended, call.recording.ready, call.transcript.ready and campaign.target.called.
+// The secret can also come as the x-ramani-secret header.
+// Every call lands on the person's record. When there is a transcript, AI writes the CRM update (summary, outcome, next step,
+// a Kiswahili SMS draft for the BDM to approve) AND pulls the importer profile out of the conversation:
+// what they import, from where, how often, order size, next order, city, business, years trading, how they pay, clearing agent, pain.
 import { claudeJSON } from "../../../lib/claude.js";
 import { normalise } from "../../../lib/semacall.js";
 import { json, id, phone } from "../../../lib/contact.js";
 import { handleInboundSms } from "../../../lib/sms.js";
+import { applyFacts, clean, describe } from "../../../lib/profile.js";
 
 const SYSTEM = "You update Ramani's CRM from BDM calls and customer SMS. Ramani pays importers' suppliers and they repay as they sell, subject to assessment. Never promise approval or rates in any message. No dashes.";
+const PROFILE_KEYS = ["goods", "origin", "frequency", "order_value_usd", "next_order", "city", "business", "years_trading", "pay_method", "clearing_agent", "pain"];
+
+export async function summariseCall(env, { words, first, duration, known, now }) {
+  return claudeJSON(env, { system: SYSTEM, smart: true, prompt:
+    'Turn this Ramani call into a CRM update. Return JSON only: {"summary":"2 sentences","outcome":"interested|call_back|not_now|not_a_fit|no_answer","stage":"MQL|SQL|application|lost","next_step":"short","next_date":"YYYY-MM-DD or empty",' +
+    '"objections":["..."],"sms_sw":"friendly Kiswahili follow up SMS from the BDM, under 300 characters, signed Ramani",' +
+    '"profile":{"goods":"main product","origin":"country they buy from","frequency":"how often they import","order_value_usd":"typical order in USD as a number, or TZS with the word TZS","next_order":"YYYY-MM-DD, or this_month, 1_3_months, later, not_sure",' +
+    '"city":"","business":"business name","years_trading":"under_1, 1_3 or 3_plus","pay_method":"bank, agent, mobile, platform or cash","clearing_agent":"name of their clearing agent","pain":"cash, payment, suppliers, fx, clearing, permits, transport, selling or shipping"}}\n' +
+    "Fill a profile field ONLY when the customer clearly said it on this call; otherwise use an empty string. Never guess.\n" +
+    "Today is " + now.slice(0, 10) + ". Customer first name: " + first + ". Call length: " + duration + " seconds.\nWhat we already know: " + JSON.stringify(known) + "\nTranscript or notes:\n" + words.slice(0, 12000) });
+}
+
+export function profileFacts(profile) {
+  const out = [];
+  for (const k of PROFILE_KEYS) { const v = profile && profile[k]; if (v == null || v === "") continue; const c = clean(k, v); if (c != null) out.push({ field: k, value: c, source: "call" }); }
+  return out;
+}
 
 export async function onRequestPost({ request, env }) {
   const url = new URL(request.url);
@@ -13,36 +36,45 @@ export async function onRequestPost({ request, env }) {
   if (!env.SEMACALL_WEBHOOK_SECRET || secret !== env.SEMACALL_WEBHOOK_SECRET) return json({ error: "unauthorised" }, 401);
   const raw = await request.json().catch(() => null); if (!raw) return json({ error: "bad_json" }, 400);
   const e = normalise(raw), ph = phone(e.phone), now = new Date().toISOString();
-
-  // Find the person by phone, or add them (someone called Ramani first).
-  let person = ph ? await env.DB.prepare("SELECT id, name, stage FROM people WHERE phone = ?1").bind(ph).first() : null;
-  if (!person && ph) {
-    const pid = id("p_");
-    await env.DB.prepare("INSERT OR IGNORE INTO people (id, phone, first_type, first_page, first_seen, last_seen) VALUES (?1, ?2, ?3, 'semacall', ?4, ?4)").bind(pid, ph, e.type, now).run();
-    person = { id: pid, name: "", stage: "lead" };
-  }
-  const first = String((person && person.name) || "").split(" ")[0];
+  if (e.type === "ping") return json({ ok: true, pong: true });
 
   if (e.type === "sms.received") { // same handling as Ghala replies
     const r = await handleInboundSms(env, { phone: e.phone, text: e.text, at: e.at, external_id: e.external_id, raw, source: "semacall" });
     return json({ ok: true, outcome: r.outcome });
   }
+  if (!["call.completed", "call.transcript", "call.recording"].includes(e.type)) return json({ ok: true, ignored: e.type });
 
-  if (e.type === "call.completed") {
-    const words = (e.transcript || e.notes || "").trim();
-    let s = { summary: null, outcome: e.disposition || null, stage: null, next_step: null, next_date: null, objections: [], sms_sw: null };
-    if (words) {
-      try {
-        const j = await claudeJSON(env, { system: SYSTEM, smart: true, prompt:
-          'Turn this Ramani call into a CRM update. Return JSON only: {"summary":"2 sentences","outcome":"interested|call_back|not_now|not_a_fit|no_answer","stage":"MQL|SQL|application|lost","next_step":"short","next_date":"YYYY-MM-DD or empty","objections":["..."],"sms_sw":"friendly Kiswahili follow up SMS from the BDM, under 300 characters, signed Ramani"}\n' +
-          "Today is " + now.slice(0, 10) + ". Customer first name: " + first + ". Call length: " + e.duration + " seconds.\nTranscript or notes:\n" + words.slice(0, 12000) });
-        s = Object.assign(s, j);
-      } catch {}
-    }
-    await env.DB.prepare("INSERT INTO calls (id, person_id, channel, direction, bdm, at, duration, recording_url, transcript, summary, outcome, next_step, next_date, objections, sms_draft, sms_status, external_id, raw) VALUES (?1, ?2, 'call', ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)")
-      .bind(id("c_"), person && person.id, e.direction || null, e.bdm || null, e.at, e.duration, e.recording_url || null, words.slice(0, 20000) || null, s.summary, s.outcome, s.next_step, s.next_date || null, JSON.stringify(s.objections || []), s.sms_sw, s.sms_sw ? "draft" : "skipped", e.external_id, JSON.stringify(raw).slice(0, 8000)).run();
-    if (person && s.stage && ["SQL", "application", "lost", "MQL"].includes(s.stage)) await env.DB.prepare("UPDATE people SET stage = ?2, owner_bdm = COALESCE(owner_bdm, ?3), last_seen = ?4 WHERE id = ?1").bind(person.id, s.stage, e.bdm || null, now).run();
-    return json({ ok: true, summarised: !!words, needs_transcript: !words && !!e.recording_url });
+  // Find the person by phone, or add them (someone called Ramani first).
+  let person = ph ? await env.DB.prepare("SELECT * FROM people WHERE phone = ?1").bind(ph).first() : null;
+  if (!person && ph) {
+    const pid = id("p_");
+    await env.DB.prepare("INSERT OR IGNORE INTO people (id, phone, first_type, first_page, first_seen, last_seen) VALUES (?1, ?2, ?3, 'semacall', ?4, ?4)").bind(pid, ph, e.type, now).run();
+    person = await env.DB.prepare("SELECT * FROM people WHERE phone = ?1").bind(ph).first();
   }
-  return json({ ok: true, ignored: e.type });
+  const first = String((person && person.name) || "").split(" ")[0];
+
+  // One row per call: call.ended, the recording and the transcript arrive separately and are matched by SemaCall's call id.
+  const existing = e.external_id ? await env.DB.prepare("SELECT id, transcript, summary FROM calls WHERE external_id = ?1 AND channel = 'call'").bind(e.external_id).first() : null;
+  const callId = existing ? existing.id : id("c_");
+  if (!existing) {
+    await env.DB.prepare("INSERT INTO calls (id, person_id, channel, direction, bdm, at, duration, recording_url, outcome, sms_status, external_id, raw) VALUES (?1, ?2, 'call', ?3, ?4, ?5, ?6, ?7, ?8, 'skipped', ?9, ?10)")
+      .bind(callId, person && person.id, e.direction || null, e.bdm || null, e.at, e.duration || null, e.recording_url || null, e.disposition || null, e.external_id || null, JSON.stringify(raw).slice(0, 8000)).run();
+  } else {
+    await env.DB.prepare("UPDATE calls SET duration = COALESCE(?2, duration), recording_url = COALESCE(?3, recording_url), bdm = COALESCE(bdm, ?4), outcome = COALESCE(outcome, ?5) WHERE id = ?1")
+      .bind(callId, e.duration || null, e.recording_url || null, e.bdm || null, e.disposition || null).run();
+  }
+
+  const words = [e.summary ? "SemaCall summary: " + e.summary : "", e.transcript || "", e.notes || ""].filter(Boolean).join("\n").trim();
+  if (!words || (existing && existing.summary && !e.transcript)) return json({ ok: true, call: callId, summarised: false, needs_transcript: !words && !!e.recording_url });
+
+  let s = { summary: null, outcome: e.disposition || null, stage: null, next_step: null, next_date: null, objections: [], sms_sw: null, profile: {} };
+  try { s = Object.assign(s, await summariseCall(env, { words, first, duration: e.duration, known: person ? describe(person) : {}, now })); } catch {}
+  await env.DB.prepare("UPDATE calls SET transcript = ?2, summary = ?3, outcome = COALESCE(?4, outcome), next_step = ?5, next_date = ?6, objections = ?7, sms_draft = ?8, sms_status = ?9 WHERE id = ?1")
+    .bind(callId, words.slice(0, 20000), s.summary, s.outcome, s.next_step, s.next_date || null, JSON.stringify(s.objections || []), s.sms_sw, s.sms_sw ? "draft" : "skipped").run();
+  let profile = null;
+  if (person) {
+    try { profile = await applyFacts(env, person.id, profileFacts(s.profile), now); } catch {}
+    if (s.stage && ["SQL", "application", "lost", "MQL"].includes(s.stage)) await env.DB.prepare("UPDATE people SET stage = ?2, owner_bdm = COALESCE(owner_bdm, ?3), last_seen = ?4 WHERE id = ?1").bind(person.id, s.stage, e.bdm || null, now).run();
+  }
+  return json({ ok: true, call: callId, summarised: true, profile_fields_added: profile ? profile.changed : 0 });
 }
