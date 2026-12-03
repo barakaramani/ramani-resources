@@ -272,3 +272,28 @@ SELECT topic, COUNT(*) FROM questions GROUP BY topic ORDER BY 2 DESC;
 - Whether an imported contact can be given an owner agent (today the BDM is in the notes and in the `owner` custom field).
 - When the Google Sheets app goes live, and whether it can read contacts from a sheet.
 - A link that opens the dialer with a number filled in (for example `/dial?to=+255...`), so the desk button can dial in one click.
+
+# Calls and SMS without AI (the default since 3 Dec 2026)
+
+The sales pipeline no longer needs Claude. Call briefs (`lib/brief.js`), call results and SMS reply drafts (`lib/callrules.js`) are written by rules: free, instant, and working before any API key is set. Claude stays optional, switched on per feature, and if a Claude call fails the rules are used.
+
+## After a call (`/api/semacall/webhook`)
+
+- **Summary:** SemaCall's own AI summary when SemaCall sends one (turn on AI call analytics in SemaCall); otherwise the outcome, call length, the facts learned and any concerns.
+- **Outcome:** from SemaCall's disposition when there is one (no answer, call back, not interested), else from Kiswahili and English words in the transcript ("nipigie kesho", "sitaki", "nitumie", "fomu" and so on). A call under 15 seconds with no transcript is "no answer" and gets its update straight away; an answered call waits for its transcript.
+- **Stage:** interested moves to SQL, talk of the application form moves to application, "not an importer" moves to lost. Stages never move backwards (this now applies to the AI path too).
+- **Next step and date:** by outcome, using the day the importer asked for ("kesho", "wiki ijayo", "mwezi ujao").
+- **Concerns:** price of finance, collateral, trust, timing, paperwork.
+- **Profile facts:** product, origin, city, how they pay, how often, next order, clearing agent, years trading. Taken only when the call names exactly one answer and only for fields we do not know yet, so a BDM's question ("from China?") cannot overwrite what the importer told us.
+- **SMS draft:** a Kiswahili follow up per outcome, signed with the BDM's name, with "kwa tathmini" (subject to assessment) wherever finance is mentioned. The BDM approves it before Ghala sends it.
+
+## When an importer texts (`lib/sms.js`)
+
+A suggested Kiswahili reply by type: interested, a question (price questions get "the cost depends on your order and assessment, your BDM will call"), not interested, or other. The BDM edits and approves it on the sales desk.
+
+## Settings (Calvin)
+
+- Nothing is needed for the rules.
+- Optional: `CALL_AI = on` (call results by Claude), `SMS_AI = on` (SMS drafts by Claude), `BRIEF_AI = on` (briefs by Claude), each with `ANTHROPIC_API_KEY`. Uliza Ramani still uses Claude.
+- In SemaCall, Features > AI call analytics and Call transcripts on, so the webhook gets a summary and a transcript to work from.
+
