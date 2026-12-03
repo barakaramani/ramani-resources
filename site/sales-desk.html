@@ -455,7 +455,8 @@ if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Rama
 <script>
 /* Live mode. On the staff site (behind Cloudflare Access) the desk reads the real lead database through /api/desk:
    your own list first, each importer with an MQL score, a profile score out of 10, what we know, what is still unknown,
-   the last call, Uliza questions, a call brief and a way to hand the lead to another BDM. Off the staff site, the test version above stays. */
+   the last call, Uliza questions, a call brief, SMS replies waiting for an answer (sent after the BDM approves),
+   downloads (SemaCall import file, full list for Excel) and a way to hand the lead to another BDM. Off the staff site, the test version above stays. */
 (function(){
   var $=function(i){return document.getElementById(i);};
   function el(t,c,x){ var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; }
@@ -469,6 +470,11 @@ if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Rama
     var sel=el("select"); sel.id="sdOwner"; sel.setAttribute("aria-label","Whose list"); sel.style.cssText="padding:8px 10px;border-radius:8px;border:1px solid #C9D2E3;font:600 14px Inter,system-ui,sans-serif";
     var rt=el("button","hb-btn g sm","Products and routes"), qs=el("button","hb-btn g sm","SMS profile questions"), rf=el("button","hb-btn g sm","Refresh");
     [rt,qs,rf].forEach(function(b){ b.type="button"; }); bar.appendChild(sel); bar.appendChild(rf); bar.appendChild(rt); bar.appendChild(qs);
+    // Downloads: the SemaCall import file (only leads not yet in SemaCall, then marked as exported) and the full list for Excel.
+    var xs=el("a","hb-btn g sm","SemaCall import file"), xf=el("a","hb-btn g sm","Download list (Excel)");
+    xs.title="New leads not yet in SemaCall, ready for SemaCall's Import contacts. They are marked as exported."; xf.title="Everything we know about the importers on this list, as a CSV file for Excel or Google Sheets.";
+    function links(){ xs.href="/api/desk/export?format=semacall&new=1&mark=1&owner="+encodeURIComponent(owner); xf.href="/api/desk/export?format=full&owner="+encodeURIComponent(owner); }
+    links(); bar.appendChild(xs); bar.appendChild(xf); sel.addEventListener("change",links); xs.addEventListener("click",function(){ setTimeout(load,1500); });
     var info=el("div","sd-out"); info.hidden=true; var K=el("div","hb-grid hb-g4"); K.style.marginBottom="16px"; var L=el("div","sd-list");
     wrap.insertBefore(L,$("sdL")); wrap.insertBefore(info,L); wrap.insertBefore(K,info); wrap.insertBefore(bar,K);
     sel.addEventListener("change",function(){ owner=sel.value; load(); }); rf.addEventListener("click",load);
@@ -496,14 +502,23 @@ if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Rama
     var P=j.people||[], mq=P.filter(function(p){return p.stage==="MQL";}).length, avg=P.length?Math.round(P.reduce(function(a,p){return a+p.profile_score;},0)/P.length*10)/10:0;
     [["Importers",P.length],["MQLs",mq],["Average profile",avg+" / 10"],["Called this week",P.filter(function(p){ return p.last_call&&Date.now()-new Date(p.last_call.at)<7*864e5; }).length]].forEach(function(k){ var d=el("div","hb-kpi"); d.appendChild(el("div","k",k[0])); d.appendChild(el("div","v",String(k[1]))); K.appendChild(d); });
     if(!P.length){ L.appendChild(el("div","sd-empty",owner==="me"?"No importers on your list yet. New MQLs are given to a BDM automatically.":"No importers here yet.")); return; }
+    P=P.slice().sort(function(a,b){ return (b.reply?1:0)-(a.reply?1:0); }); // importers waiting for an SMS answer first
+    var nw=P.filter(function(p){return p.reply;}).length; if(nw){ var bn=el("p","hb-note",nw+(nw===1?" importer is":" importers are")+" waiting for your SMS reply. They are at the top."); bn.style.cssText="font-weight:700;color:#9A3412"; L.appendChild(bn); }
     P.forEach(function(p){
       var c=el("article","hb-card sd-p"), left=el("div"), h=el("h3",null,p.name||"Unknown");
-      if(p.opted_out) h.appendChild(el("span","sd-tag","No SMS")); left.appendChild(h);
+      if(p.opted_out) h.appendChild(el("span","sd-tag","No SMS")); if(p.semacall) h.appendChild(el("span","sd-tag",p.semacall==="pushed"?"In SemaCall":p.semacall==="exported"?"In SemaCall file":"SemaCall failed")); left.appendChild(h);
       var line=el("div","c"); if(p.phone){ var a=el("a",null,p.phone); a.href="tel:"+p.phone; line.appendChild(a); } if(p.owner) line.appendChild(document.createTextNode((p.phone?" · ":"")+"Owner: "+p.owner.split("@")[0])); left.appendChild(line);
       var w=el("div","sd-why"); Object.keys(p.profile||{}).forEach(function(k){ w.appendChild(el("span",null,k+": "+p.profile[k])); }); left.appendChild(w);
       if(p.unknown&&p.unknown.length) left.appendChild(el("p","hb-note","Still to learn: "+p.unknown.slice(0,5).join(", ")));
       if(p.last_call&&p.last_call.summary) left.appendChild(el("p","hb-note","Last call ("+String(p.last_call.at).slice(0,10)+"): "+p.last_call.summary+(p.last_call.next_step?" Next: "+p.last_call.next_step:"")));
       if(p.uliza&&p.uliza.length) left.appendChild(el("p","hb-note","Asked Uliza: "+p.uliza.map(function(q){return "“"+q.question.slice(0,90)+"”";}).join(" ")));
+      if(p.reply){ var rb=el("div","sd-out"); rb.style.cssText="border-left:4px solid #EA580C;margin:10px 0;padding-left:12px";
+        rb.appendChild(el("p",null,"Replied by SMS ("+String(p.reply.at).slice(0,16).replace("T"," ")+"): “"+p.reply.text.slice(0,300)+"”"));
+        var ta=el("textarea"); ta.value=p.reply.draft||""; ta.rows=3; ta.setAttribute("aria-label","Your reply to "+(p.name||"this importer")); ta.maxLength=480; ta.style.cssText="width:100%;font:14px Inter,system-ui,sans-serif;padding:8px;border:1px solid #C9D2E3;border-radius:8px";
+        var sb=el("button","hb-btn sm","Send reply by SMS"); sb.type="button"; rb.appendChild(ta); rb.appendChild(sb);
+        sb.addEventListener("click",function(){ if(!ta.value.trim()) return; sb.disabled=true; sb.textContent="Sending…";
+          api("/api/semacall/send-sms",{method:"POST",body:JSON.stringify({call_id:p.reply.call_id,text:ta.value.trim()})}).then(function(){ rb.replaceChildren(el("p",null,"Reply sent.")); },function(){ sb.disabled=false; sb.textContent="Could not send. Try again"; }); });
+        left.appendChild(rb); }
       var acts=el("div","sd-acts"), b1=el("button","hb-btn sm","Call brief"), give=el("select"); b1.type="button"; acts.appendChild(b1);
       give.setAttribute("aria-label","Give this lead to"); give.style.cssText="padding:6px 8px;border-radius:8px;border:1px solid #C9D2E3";
       give.appendChild(new Option("Give to…","")); (j.bdms||[]).forEach(function(b){ give.appendChild(new Option(b.name,b.email)); }); if((j.bdms||[]).length) acts.appendChild(give); left.appendChild(acts);
