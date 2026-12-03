@@ -241,7 +241,8 @@ SELECT topic, COUNT(*) FROM questions GROUP BY topic ORDER BY 2 DESC;
 - **Morning SMS only when there is news** (`/api/desk/digest`). A BDM gets it only when they have a new lead (last 24 hours), a call back due today, or an importer reply waiting: "Ramani: Habari Francis. Leo una: waagizaji 2 wapya, 1 wa kupigiwa tena, 1 aliyejibu SMS." No news, no SMS. Leads waiting to be called stay on the sales desk.
 - **Instant ping when an importer replies** (`lib/sms.js`, `pingOwner`). When an importer texts Ramani with a question or interest, the owner BDM gets an SMS straight away: "Ramani: Amina (+255...) amejibu SMS: ... Jibu hapa: .../sales-desk". At most one an hour per importer. STOP and number answers to profile questions never ping. Someone with no BDM yet who texts us gets one (lightest load).
 - **Replies on the sales desk.** Importers waiting for an answer are at the top of the BDM's list, with their message and a suggested Kiswahili reply. The BDM edits it and presses Send reply by SMS (Ghala). Nothing goes out without a BDM.
-- **Every assigned lead goes into SemaCall under its BDM.** Two ways:
+- **Call in SemaCall, from the sales desk (the daily way).** Our sales desk is the call list and SemaCall is the phone, so leads do not have to be loaded into SemaCall first. The "Call in SemaCall" button on each lead copies the number, brings up the SemaCall tab (it opens one only if none is open, so a live call is never reloaded), shows the call brief, and logs who is calling whom (`POST /api/desk/dial`). The BDM presses Place a call in SemaCall, pastes and calls. SemaCall makes the customer on the first call, and the webhook brings the summary, next step and profile facts back to the desk. When SemaCall's event has no agent email, the call is credited to the BDM who pressed the button in the last 3 hours. Checked on 3 Dec 2026: SemaCall has no link that opens its dialer with a number filled in, and no way to send it contacts other than its import file; if they add a dial link, only `callInSemaCall` in `site/sales-desk.html` changes. The SemaCall URL can be changed with `RAMANI.semacallUrl` in `site/config.js`.
+- **Bulk loading into SemaCall (optional, for outbound campaigns).** Two ways:
   - **Automatic push**, once SemaCall gives us a contacts API: the moment a lead is assigned it is sent to SemaCall with its BDM (agent id from `BDMS`), tags (stage, product, city, origin) and a short note of what we know. A failed push is saved on the person and retried by `POST /api/semacall/push-pending`.
   - **SemaCall import file, today**: the sales desk button "SemaCall import file" downloads only the leads not yet in SemaCall and marks them, so tomorrow's file has only new ones. Its columns are the ones SemaCall's Import contacts reads (`phone, name, email, notes`, checked in the SemaCall dashboard on 3 Dec 2026); `owner, owner_email, company, city, tags, ramani_id` become SemaCall custom fields, and the notes start with the BDM's name. In SemaCall: Customers > Import contacts > choose the file. SemaCall adds or updates by phone, so a repeat import makes no duplicates. The manager can download everyone's with "Everyone" selected.
 - **Download list (Excel)**: everything we know about the importers on the list, with the last call and next step, as a CSV for Excel or Google Sheets.
@@ -253,7 +254,7 @@ SELECT topic, COUNT(*) FROM questions GROUP BY topic ORDER BY 2 DESC;
 - `lib/semacall.js`: `semacallPushOn`, `pushPerson`, contact note and tags.
 - `lib/sms.js`: `pingOwner`.
 - `functions/api/desk/digest.js` (news only), `functions/api/desk/index.js` (waiting replies, SemaCall status), `functions/api/semacall/send-sms.js` (answering marks earlier messages answered).
-- New: `functions/api/desk/export.js`, `functions/api/semacall/push-pending.js`. Sales desk buttons in `site/sales-desk.html`.
+- New: `functions/api/desk/export.js`, `functions/api/semacall/push-pending.js`, `functions/api/desk/dial.js` (logs a dial from the desk; `functions/api/semacall/webhook.js` uses it to credit the call). Sales desk buttons in `site/sales-desk.html`.
 
 ## Setup (Calvin)
 
@@ -270,3 +271,4 @@ SELECT topic, COUNT(*) FROM questions GROUP BY topic ORDER BY 2 DESC;
 - The agent id for each BDM.
 - Whether an imported contact can be given an owner agent (today the BDM is in the notes and in the `owner` custom field).
 - When the Google Sheets app goes live, and whether it can read contacts from a sheet.
+- A link that opens the dialer with a number filled in (for example `/dial?to=+255...`), so the desk button can dial in one click.
