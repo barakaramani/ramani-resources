@@ -52,16 +52,22 @@ export async function onRequestPost({ request, env }) {
     person = await env.DB.prepare("SELECT * FROM people WHERE phone = ?1").bind(ph).first();
   }
   const first = String((person && person.name) || "").split(" ")[0];
+  // Who made the call: SemaCall's agent, or else the BDM who pressed "Call in SemaCall" on the sales desk in the last 3 hours.
+  let bdm = e.bdm || null;
+  if (!bdm && person) {
+    const d = await env.DB.prepare("SELECT bdm FROM calls WHERE person_id = ?1 AND channel = 'dial' AND at >= ?2 ORDER BY at DESC LIMIT 1").bind(person.id, new Date(Date.now() - 3 * 3600e3).toISOString()).first().catch(() => null);
+    if (d && d.bdm) bdm = d.bdm;
+  }
 
   // One row per call: call.ended, the recording and the transcript arrive separately and are matched by SemaCall's call id.
   const existing = e.external_id ? await env.DB.prepare("SELECT id, transcript, summary FROM calls WHERE external_id = ?1 AND channel = 'call'").bind(e.external_id).first() : null;
   const callId = existing ? existing.id : id("c_");
   if (!existing) {
     await env.DB.prepare("INSERT INTO calls (id, person_id, channel, direction, bdm, at, duration, recording_url, outcome, sms_status, external_id, raw) VALUES (?1, ?2, 'call', ?3, ?4, ?5, ?6, ?7, ?8, 'skipped', ?9, ?10)")
-      .bind(callId, person && person.id, e.direction || null, e.bdm || null, e.at, e.duration || null, e.recording_url || null, e.disposition || null, e.external_id || null, JSON.stringify(raw).slice(0, 8000)).run();
+      .bind(callId, person && person.id, e.direction || null, bdm, e.at, e.duration || null, e.recording_url || null, e.disposition || null, e.external_id || null, JSON.stringify(raw).slice(0, 8000)).run();
   } else {
     await env.DB.prepare("UPDATE calls SET duration = COALESCE(?2, duration), recording_url = COALESCE(?3, recording_url), bdm = COALESCE(bdm, ?4), outcome = COALESCE(outcome, ?5) WHERE id = ?1")
-      .bind(callId, e.duration || null, e.recording_url || null, e.bdm || null, e.disposition || null).run();
+      .bind(callId, e.duration || null, e.recording_url || null, bdm, e.disposition || null).run();
   }
 
   const words = [e.summary ? "SemaCall summary: " + e.summary : "", e.transcript || "", e.notes || ""].filter(Boolean).join("\n").trim();
@@ -74,7 +80,7 @@ export async function onRequestPost({ request, env }) {
   let profile = null;
   if (person) {
     try { profile = await applyFacts(env, person.id, profileFacts(s.profile), now); } catch {}
-    if (s.stage && ["SQL", "application", "lost", "MQL"].includes(s.stage)) await env.DB.prepare("UPDATE people SET stage = ?2, owner_bdm = COALESCE(owner_bdm, ?3), last_seen = ?4 WHERE id = ?1").bind(person.id, s.stage, e.bdm || null, now).run();
+    if (s.stage && ["SQL", "application", "lost", "MQL"].includes(s.stage)) await env.DB.prepare("UPDATE people SET stage = ?2, owner_bdm = COALESCE(owner_bdm, ?3), last_seen = ?4 WHERE id = ?1").bind(person.id, s.stage, bdm, now).run();
   }
   return json({ ok: true, call: callId, summarised: true, profile_fields_added: profile ? profile.changed : 0 });
 }
