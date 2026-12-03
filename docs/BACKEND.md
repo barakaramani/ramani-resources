@@ -243,7 +243,7 @@ SELECT topic, COUNT(*) FROM questions GROUP BY topic ORDER BY 2 DESC;
 - **Replies on the sales desk.** Importers waiting for an answer are at the top of the BDM's list, with their message and a suggested Kiswahili reply. The BDM edits it and presses Send reply by SMS (Ghala). Nothing goes out without a BDM.
 - **Every assigned lead goes into SemaCall under its BDM.** Two ways:
   - **Automatic push**, once SemaCall gives us a contacts API: the moment a lead is assigned it is sent to SemaCall with its BDM (agent id from `BDMS`), tags (stage, product, city, origin) and a short note of what we know. A failed push is saved on the person and retried by `POST /api/semacall/push-pending`.
-  - **SemaCall import file, today**: the sales desk button "SemaCall import file" downloads only the leads not yet in SemaCall (Name, Phone, Email, Company, City, Tags, Notes, Owner) and marks them, so tomorrow's file has only new ones. Import it in SemaCall (Import contacts, into the BDM's campaign). The manager can download everyone's with "Everyone" selected.
+  - **SemaCall import file, today**: the sales desk button "SemaCall import file" downloads only the leads not yet in SemaCall and marks them, so tomorrow's file has only new ones. Its columns are the ones SemaCall's Import contacts reads (`phone, name, email, notes`, checked in the SemaCall dashboard on 3 Dec 2026); `owner, owner_email, company, city, tags, ramani_id` become SemaCall custom fields, and the notes start with the BDM's name. In SemaCall: Customers > Import contacts > choose the file. SemaCall adds or updates by phone, so a repeat import makes no duplicates. The manager can download everyone's with "Everyone" selected.
 - **Download list (Excel)**: everything we know about the importers on the list, with the last call and next step, as a CSV for Excel or Google Sheets.
 
 ## Files
@@ -266,7 +266,7 @@ SELECT topic, COUNT(*) FROM questions GROUP BY topic ORDER BY 2 DESC;
 
 ## To confirm with SemaCall
 
-- Is there an API to create or update a contact, set its owner agent, and add it to an outbound campaign? Path, auth header, field names, and how duplicates by phone are handled.
+- Is there an API to create or update a contact, set its owner agent, and add it to an outbound campaign? Path, auth header, field names, and how duplicates by phone are handled. (On 3 Dec 2026 the dashboard said its HTTP API, still switched off under Features > Developer API, pulls calls, transcripts and recordings; nothing about writing contacts.)
 - The agent id for each BDM.
-- The column names their Import contacts accepts (the file uses Name, Phone, Email, Company, City, Tags, Notes, Owner; rename in `export.js` if needed).
+- Whether an imported contact can be given an owner agent (today the BDM is in the notes and in the `owner` custom field).
 - When the Google Sheets app goes live, and whether it can read contacts from a sheet.
