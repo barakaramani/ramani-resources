@@ -1,6 +1,8 @@
 // GET /api/desk/export?format=semacall|full&owner=me|all|<email>&new=1&mark=1  ·  Staff only (Cloudflare Access).
 // A CSV file that opens in Excel and Google Sheets.
-//   format=semacall  the columns for SemaCall's Import contacts: Name, Phone, Email, Company, City, Tags, Notes, Owner.
+//   format=semacall  the columns SemaCall's Import contacts reads (Customers > Import contacts): phone, name, email, notes;
+//                    the other columns (owner, owner_email, company, city, tags, ramani_id) become SemaCall custom fields.
+//                    SemaCall adds or updates by phone, so importing the same person twice does not make a duplicate.
 //                    new=1 gives only leads not yet in SemaCall; mark=1 records them as exported, so tomorrow's file has only new ones.
 //   format=full      everything we know: profile, scores, stage, owner and the last call. For reports and for managers.
 // The daily routine until SemaCall has a contacts API: each BDM (or the manager with owner=all) downloads the SemaCall file
@@ -32,8 +34,9 @@ export async function onRequestGet({ request, env }) {
   const day = new Date().toISOString().slice(0, 10);
   let rows;
   if (format === "semacall") {
-    rows = [["Name", "Phone", "Email", "Company", "City", "Tags", "Notes", "Owner", "Owner email", "Ramani id"]];
-    for (const p of list) rows.push([p.name || p.phone, p.phone, p.email || "", p.business || "", p.city || "", contactTags(p).join(" "), contactNote(p, describe(p)), names[String(p.owner_bdm).toLowerCase()] || "", p.owner_bdm || "", p.id]);
+    rows = [["phone", "name", "email", "notes", "owner", "owner_email", "company", "city", "tags", "ramani_id"]];
+    for (const p of list) { const o = names[String(p.owner_bdm).toLowerCase()] || "";
+      rows.push([p.phone, p.name || "", p.email || "", (o ? "BDM: " + o + ". " : "") + contactNote(p, describe(p)), o, p.owner_bdm || "", p.business || "", p.city || "", contactTags(p).join(" "), p.id]); }
   } else {
     const last = {};
     if (list.length) {
