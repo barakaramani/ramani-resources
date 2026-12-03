@@ -233,3 +233,40 @@ SELECT field, source, COUNT(*) FROM profile_facts GROUP BY field, source ORDER B
 -- What importers ask Uliza about
 SELECT topic, COUNT(*) FROM questions GROUP BY topic ORDER BY 2 DESC;
 ```
+
+# Lead to SemaCall, and BDM messages only when there is news (schema_v10)
+
+## What it does
+
+- **Morning SMS only when there is news** (`/api/desk/digest`). A BDM gets it only when they have a new lead (last 24 hours), a call back due today, or an importer reply waiting: "Ramani: Habari Francis. Leo una: waagizaji 2 wapya, 1 wa kupigiwa tena, 1 aliyejibu SMS." No news, no SMS. Leads waiting to be called stay on the sales desk.
+- **Instant ping when an importer replies** (`lib/sms.js`, `pingOwner`). When an importer texts Ramani with a question or interest, the owner BDM gets an SMS straight away: "Ramani: Amina (+255...) amejibu SMS: ... Jibu hapa: .../sales-desk". At most one an hour per importer. STOP and number answers to profile questions never ping. Someone with no BDM yet who texts us gets one (lightest load).
+- **Replies on the sales desk.** Importers waiting for an answer are at the top of the BDM's list, with their message and a suggested Kiswahili reply. The BDM edits it and presses Send reply by SMS (Ghala). Nothing goes out without a BDM.
+- **Every assigned lead goes into SemaCall under its BDM.** Two ways:
+  - **Automatic push**, once SemaCall gives us a contacts API: the moment a lead is assigned it is sent to SemaCall with its BDM (agent id from `BDMS`), tags (stage, product, city, origin) and a short note of what we know. A failed push is saved on the person and retried by `POST /api/semacall/push-pending`.
+  - **SemaCall import file, today**: the sales desk button "SemaCall import file" downloads only the leads not yet in SemaCall (Name, Phone, Email, Company, City, Tags, Notes, Owner) and marks them, so tomorrow's file has only new ones. Import it in SemaCall (Import contacts, into the BDM's campaign). The manager can download everyone's with "Everyone" selected.
+- **Download list (Excel)**: everything we know about the importers on the list, with the last call and next step, as a CSV for Excel or Google Sheets.
+
+## Files
+
+- `db/schema_v10.sql`: `semacall_status`, `semacall_at`, `semacall_error`, `bdm_pinged_at`, two indexes. Run after `schema_v9.sql`.
+- `lib/assign.js`: `assignAndHandOff` (assign, then push), `bdmByEmail`, a fifth `BDMS` field for the SemaCall agent.
+- `lib/semacall.js`: `semacallPushOn`, `pushPerson`, contact note and tags.
+- `lib/sms.js`: `pingOwner`.
+- `functions/api/desk/digest.js` (news only), `functions/api/desk/index.js` (waiting replies, SemaCall status), `functions/api/semacall/send-sms.js` (answering marks earlier messages answered).
+- New: `functions/api/desk/export.js`, `functions/api/semacall/push-pending.js`. Sales desk buttons in `site/sales-desk.html`.
+
+## Setup (Calvin)
+
+1. Run `db/schema_v10.sql` on the production D1 database.
+2. `BDMS` gains an optional fifth field, the BDM's SemaCall agent id or SemaCall login email: `francis@ramani.io | Francis | +2557XXXXXXXX | parts, cosm | <semacall agent>`. All four BDMs need a phone for the pings.
+3. Cloudflare Access already covers `/api/desk*` (the export is under it). Protect `/api/semacall/push-pending` like `/api/semacall/push`; the scheduler can also call it with `x-ramani-secret: <DIGEST_SECRET>`.
+4. Ghala must be able to send SMS (`GHALA_SMS_KEY`, `GHALA_SENDER_ID`) and post replies to `/api/sms/ghala-events` (`GHALA_WEBHOOK_SECRET`), or there are no pings and no replies on the desk.
+5. When SemaCall confirms a contacts API: set `SEMACALL_API_BASE`, `SEMACALL_API_KEY` (Secret), `SEMACALL_LEAD_PATH` and optional `SEMACALL_CAMPAIGN_ID`, check the field names in `pushLead` (`lib/semacall.js`), then set `SEMACALL_PUSH = on`. Run `POST /api/semacall/push-pending {"dry_run": true}` to see what would go, then without `dry_run` to send leads assigned before the switch. Until then, use the SemaCall import file.
+6. Scheduler: keep `POST /api/desk/digest` on weekday mornings; it now sends nothing on quiet days. Optional: `POST /api/semacall/push-pending` every hour to retry failed pushes.
+
+## To confirm with SemaCall
+
+- Is there an API to create or update a contact, set its owner agent, and add it to an outbound campaign? Path, auth header, field names, and how duplicates by phone are handled.
+- The agent id for each BDM.
+- The column names their Import contacts accepts (the file uses Name, Phone, Email, Company, City, Tags, Notes, Owner; rename in `export.js` if needed).
+- When the Google Sheets app goes live, and whether it can read contacts from a sheet.
