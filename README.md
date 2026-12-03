@@ -48,7 +48,7 @@ Every pull request gets its own preview link. Pages on `*.pages.dev` are marked 
 
 - [ ] Move the repo to Ramani's GitHub organisation, then reconnect Cloudflare Pages.
 - [ ] Connect ramani.io: route `/tools/*` and `/resources` to this project (see the SEO plan), and verify `news.ramani.io` in Resend.
-- [ ] Add the secrets: Claude API, Resend (`RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `EMAIL_FROM`), Ghala (`GHALA_SMS_KEY`, `GHALA_SENDER_ID`, `GHALA_WEBHOOK_SECRET`), Turnstile bot check (`TURNSTILE_SECRET`, Secret; the public site key is in `site/config.js`), SemaCall and `EMAIL_SECRET`.
+- [ ] Add the secrets: Claude API (only for Uliza Ramani and the optional `CALL_AI`, `SMS_AI`, `BRIEF_AI`; the sales pipeline runs on rules without it), Resend (`RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `EMAIL_FROM`), Ghala (`GHALA_SMS_KEY`, `GHALA_SENDER_ID`, `GHALA_WEBHOOK_SECRET`), Turnstile bot check (`TURNSTILE_SECRET`, Secret; the public site key is in `site/config.js`), SemaCall and `EMAIL_SECRET`.
 - [ ] Run the database files on the production D1 database, in order, up to `db/schema_v10.sql` (importer profile, then SemaCall hand off and BDM pings).
 - [ ] Protect `/admin/*`, `/sales-desk.html`, `/api/brief*`, `/api/desk*`, `/api/profile/*`, `/api/semacall/push*`, `/api/semacall/send-sms*`, `/api/email/campaign*` and `/api/email/send-batch*` with Cloudflare Access, then set `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` (staff routes stay closed until then).
 - [ ] Importer profile and BDM desk (see "Importer profile and the BDM desk" in `docs/BACKEND.md`): set `BDMS` (Francis first), `DIGEST_SECRET` and optionally `SEMACALL_LOOKUP_SECRET`; add the SemaCall webhook and Customer pipeline lookup; schedule the morning BDM SMS.
