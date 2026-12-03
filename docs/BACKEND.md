@@ -163,3 +163,73 @@ The code picks the provider by itself: Resend when `RESEND_API_KEY` is set, othe
 2. Create an IAM user whose only permission is `ses:SendEmail`, with an access key.
 3. Create a configuration set with a Bounce and Complaint event destination going to an SNS topic, and subscribe `https://www.ramani.io/api/email/ses-events?token=YOUR_SNS_TOKEN`.
 4. Add `SES_REGION`, `SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY`, `SES_FROM`, `SES_CONFIG_SET`, `SES_SNS_TOPIC_ARN`, `SNS_TOKEN`, and set `EMAIL_PROVIDER` to `ses`.
+
+
+# Importer profile and the BDM desk
+
+Every importer gets a profile of ten things a BDM needs to know, filled a little at a time from everything they do. No long forms.
+
+| Field | Filled from |
+| --- | --- |
+| What they import (`goods`) | What they typed in a tool, quote request, survey, one tap question, SMS answer, call |
+| Where they buy from (`origin`) | Tool inputs, trip alerts, quote request, survey, one tap, SMS, call |
+| How often (`frequency`) | Survey, one tap, SMS, call |
+| Typical order (`order_value_usd`) | Tool inputs (goods value), quote request, readiness score, survey, one tap, SMS, call |
+| Next order (`next_order`) | Season alerts, one tap, SMS, call |
+| City (`city`, plus `business`) | Forms, tool destination, one tap, SMS, call |
+| How they pay suppliers (`pay_method`) | Survey, one tap, SMS, call |
+| Biggest challenge (`pain`) | Survey, one tap, SMS, call |
+| Years trading (`years_trading`) | Quote request, readiness score, one tap, SMS, call |
+| Clearing agent (`clearing_agent`) | Survey, call |
+
+`profile_score` counts how many of the ten are known. Every change is logged in `profile_facts` with its source. Sources, strongest first: what the importer told us (`answer`, `sms`), a BDM call (`call`), a form (`form`), a tool input (`tool`). A weaker source never overwrites a stronger one.
+
+## What changed
+
+- **Results button fixed.** "Send me my results" (`result_export`, on 79 tool pages) was refused by `/api/lead`, so nothing was saved or sent. It is now saved, and the results go out by SMS (a link back to the tool on our own site) or by email (the summary as plain text, links removed).
+- **Tool inputs on every lead.** `site/config.js` adds `tool_context` to every form post: the tool fields the visitor changed themselves (never contact fields, never the tool's example values). `lib/profile.js` reads product, origin, order value and city out of it. The raw inputs stay in `submissions` for route and product analysis.
+- **Phone first unlock form.** On the 79 tool pages, phone is required and email is optional (work email still required on bank pages).
+- **One tap question** (`site/insights.js`): a visitor we already know gets one short question per visit after using a tool, answered with one tap. At most once a day, always with "Not now". Answers post as `profile_answer`.
+- **SMS profile questions** (`/api/profile/ask`, staff): one Kiswahili question a week, answered with a number, only to people who ticked marketing consent on a form with their phone (`sms_consent`). Replies through Ghala fill the field (`lib/sms.js`). STOP still opts out.
+- **Calls fill the profile.** `/api/semacall/webhook` now understands SemaCall's real events (`call.ended`, `call.recording.ready`, `call.transcript.ready`, `campaign.target.called`, `ping`), keeps one row per call, and when a transcript arrives the AI writes the CRM update and pulls profile facts the importer clearly said.
+- **Uliza questions** are tagged with a topic and linked to the person when they already left their phone or email (`questions.person_id`, `questions.topic`).
+- **New MQLs get a BDM automatically** (`lib/assign.js`), by product if a BDM covers it, otherwise to whoever has the fewest new leads this month.
+- **BDM desk** (`/api/desk`, staff): each BDM's own list with MQL score, profile, what is still unknown, the last call and Uliza questions; hand a lead to someone else. `sales-desk.html` uses it automatically when opened behind Cloudflare Access. `/api/desk?view=routes` shows what importers buy and where from, for Iain.
+- **Call brief** (`/api/brief`) now includes the profile, the gaps to ask about, and the person's Uliza questions.
+- **Morning SMS to each BDM** (`/api/desk/digest`): "Habari Francis, una waagizaji 5 wa kupiga leo".
+- **SemaCall Customer pipeline lookup** (`/api/semacall/lookup?phone=`): who is calling, for the BDM's screen.
+
+## Files
+
+- `db/schema_v9.sql`: profile columns, `sms_consent`, `profile_facts`, Uliza `person_id` and `topic`. Run after `schema_v8.sql`.
+- `lib/profile.js`: fields, cleaning, reading facts from each form and tool, saving with source rules, SMS questions.
+- `lib/assign.js`: the `BDMS` setting and automatic assignment.
+- `site/config.js` (tool inputs, Uliza contact), `site/insights.js` (one tap question), the 79 tool pages (phone first form), `site/i18n/sw.js`.
+- `functions/api/lead.js`, `lib/autosms.js`, `lib/email.js`, `lib/sms.js`, `lib/semacall.js`, `functions/api/uliza.js`, `functions/api/brief.js`, `functions/api/semacall/webhook.js`.
+- New: `functions/api/desk/index.js`, `functions/api/desk/digest.js`, `functions/api/profile/ask.js`, `functions/api/semacall/lookup.js`, and the live part of `site/sales-desk.html`.
+
+## Setup (Calvin)
+
+1. Run `db/schema_v9.sql` on the production D1 database.
+2. Add these Cloudflare variables:
+   - `BDMS` (plain text, one BDM per line or separated by `;`): `email | first name | phone | product keys they cover`, for example `francis@ramani.io | Francis | +2557XXXXXXXX | parts, cosm`. Product keys: household, elec, build, textile, food, cosm, med, agri, mach, parts, furn.
+   - `DIGEST_SECRET` (Secret), for the morning SMS scheduler.
+   - `SEMACALL_LOOKUP_SECRET` (Secret, optional; the webhook secret is used when it is not set).
+3. Cloudflare Access: protect `/api/desk*` and `/api/profile/*` like the other staff routes. Do not protect `/api/semacall/lookup` or the webhooks; they check their own secrets.
+4. SemaCall, Settings > Developers > Webhooks > Add endpoint: `https://<site>/api/semacall/webhook?secret=<SEMACALL_WEBHOOK_SECRET>`, events `call.ended`, `call.recording.ready`, `call.transcript.ready`, `campaign.target.called`. Use the Test button (`ping`) to check it.
+5. SemaCall, Settings > Features: turn on Customer pipeline and point it at `https://<site>/api/semacall/lookup?secret=<secret>&phone=` (confirm the exact format SemaCall asks for; only `lookup.js` changes).
+6. Morning BDM SMS: a scheduler (a small Cloudflare Worker cron, or any scheduler) sends `POST /api/desk/digest` with the header `x-ramani-secret: <DIGEST_SECRET>` on weekdays at about 7:30am. Try `{"dry_run": true}` first.
+7. SMS profile questions: from the sales desk, "SMS profile questions" shows who would get one this week, then sends. Some questions run to two SMS segments.
+
+## Useful queries
+
+```sql
+-- How complete are profiles?
+SELECT profile_score, COUNT(*) FROM people GROUP BY profile_score ORDER BY profile_score;
+-- What importers buy and where from
+SELECT goods, origin, COUNT(*) FROM people WHERE goods IS NOT NULL GROUP BY goods, origin ORDER BY 3 DESC;
+-- Where facts come from
+SELECT field, source, COUNT(*) FROM profile_facts GROUP BY field, source ORDER BY field;
+-- What importers ask Uliza about
+SELECT topic, COUNT(*) FROM questions GROUP BY topic ORDER BY 2 DESC;
+```
