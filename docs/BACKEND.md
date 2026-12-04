@@ -297,3 +297,26 @@ A suggested Kiswahili reply by type: interested, a question (price questions get
 - Optional: `CALL_AI = on` (call results by Claude), `SMS_AI = on` (SMS drafts by Claude), `BRIEF_AI = on` (briefs by Claude), each with `ANTHROPIC_API_KEY`. Uliza Ramani still uses Claude.
 - In SemaCall, Features > AI call analytics and Call transcripts on, so the webhook gets a summary and a transcript to work from.
 
+
+# Phone codes, SMS limits and "Not you?" (schema_v11)
+
+## What it does
+
+- **Phone codes (off until `PHONE_OTP = on`).** When a form would make us text a number (an alert, a reminder, "Text me my results", a call back, or the SMS consent box), the visitor is asked once to confirm the number with a 4 digit SMS code. The form is saved straight away either way, so no lead is lost while they type the code; its SMS goes out the moment the code is right. A correct code gives the browser a token for that number for 30 days, so later forms are not asked again.
+- **What an unproven number can do** (only while codes are on): it is saved as a lead and shows on the sales desk as before, but it gets no SMS, its consent box does not turn on marketing SMS, and its answers only fill empty profile fields, so typing someone else's number cannot change what we know about them. If the person later confirms the number, or simply texts us from it, it counts as proven ("Number verified" on the sales desk).
+- **SMS limits (always on).** At most `SMS_PER_NUMBER_DAY` automatic SMS a day to one number (default 3); codes at most 1 every 30 seconds, 3 an hour and 5 a day per number; and a site wide budget of `SMS_DAILY_MAX` SMS a day (default 300). The first time the budget is hit in a day, `ALERT_EMAIL` gets one email. SMS a BDM approves on the sales desk and SMS to BDMs are not counted.
+- **Remembered visitor.** The name, phone and email a visitor typed are kept in their browser so forms fill themselves. They are cleared after 30 days without a form being used, and at once with "Not you?" on the "Send me this" box and on the one tap profile question.
+
+## Files
+
+- `db/schema_v11.sql`: table `phone_codes` (only a hash of each code, 10 minutes, 5 tries) and `people.phone_verified_at`. Run after `schema_v10.sql`.
+- `lib/verify.js`: codes, the 30 day token, `PHONE_OTP` switch. `lib/quota.js`: the SMS limits and the alert email.
+- `functions/api/verify/index.js` (`GET`, is it on), `start.js` (`POST {phone}`, texts a code; needs the Turnstile token like other forms), `check.js` (`POST {phone, code}`, returns the token and sends the SMS that was waiting).
+- `functions/api/lead.js` reads the token as `vt`; `lib/autosms.js` skips unproven numbers and applies the limits; `lib/sms.js` marks a number proven when it texts us.
+- `site/config.js`: the code box (English and Kiswahili), "Not you?" and the 30 day clear. `site/insights.js`: "Not you?" on the profile question.
+
+## Setup (Calvin)
+
+1. Run `db/schema_v11.sql` on the production D1 database.
+2. Set `ALERT_EMAIL` (for example `baraka@ramani.io`; comma separated for more than one) and, if the defaults do not suit, `SMS_DAILY_MAX` and `SMS_PER_NUMBER_DAY`. These work as soon as Ghala SMS is live.
+3. When Ghala SMS works: add `VERIFY_SECRET` (Secret, any long random text) and set `PHONE_OTP = on`. Test on the preview with your own number: "Send me this", SMS, the code arrives, the result SMS follows.
