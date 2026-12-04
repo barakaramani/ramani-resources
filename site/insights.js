@@ -51,7 +51,12 @@
     var later = document.createElement("button"); later.type = "button"; later.textContent = S ? "Sio sasa" : "Not now";
     later.style.cssText = "margin-top:10px;border:0;background:none;color:#4B5563;font:600 13px Inter,system-ui,sans-serif;cursor:pointer;padding:4px 0;text-decoration:underline";
     later.addEventListener("click", function () { box.remove(); if (window.rtrack) window.rtrack("profile_q_skipped", { field: q[0] }); });
-    box.appendChild(h); box.appendChild(why); box.appendChild(wrap); box.appendChild(later);
+    // "Not you?": on a shared computer this question may be for the last visitor. Clears what this browser remembers.
+    var notme = document.createElement("button"); notme.type = "button"; notme.textContent = S ? "Si wewe?" : "Not you?";
+    notme.style.cssText = later.style.cssText + ";margin-left:14px";
+    notme.addEventListener("click", function () { box.remove(); if (R.forgetMe) R.forgetMe(); if (window.rtrack) window.rtrack("visitor_forgot", { from: "profile_q" }); });
+    var foot = document.createElement("div"); foot.appendChild(later); foot.appendChild(notme);
+    box.appendChild(h); box.appendChild(why); box.appendChild(wrap); box.appendChild(foot);
     document.body.appendChild(box);
     if (window.rtrack) window.rtrack("profile_q_shown", { field: q[0] });
   }
