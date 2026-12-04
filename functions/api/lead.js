@@ -12,6 +12,7 @@ import { autoEmail, sendToPerson } from "../../lib/email.js";
 import { autoSms } from "../../lib/autosms.js";
 import { turnstileOk } from "../../lib/turnstile.js";
 import { fromSubmission, applyFacts } from "../../lib/profile.js";
+import { otpOn, tokenFor } from "../../lib/verify.js";
 import { assignAndHandOff } from "../../lib/assign.js";
 const core = makeCore(KB);
 
@@ -83,6 +84,10 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (!em && !ph) return json({ ok:false, error:"no_contact" }, 400);
   const name = String((third ? (d.client || d.customer) : d.name) || "").slice(0, 120) || null;
   const now = new Date().toISOString(), page = String(body.page || "").slice(0, 120);
+  // Phone codes (lib/verify.js). While PHONE_OTP is on, a number counts as the visitor's own only with a valid token for it
+  // ("vt", from /api/verify/check). An unproven number is still saved as a lead, but gets no SMS, no SMS consent, and its
+  // answers only fill empty profile fields. While PHONE_OTP is off every number counts as proven, as before.
+  const otp = otpOn(env), verified = !otp || (!!ph && !third && (await tokenFor(env, body.vt, ph)));
 
   // 1. Find the person by email and by phone. If the email and the phone belong to two
   //    records (someone first gave only a phone, later only an email), merge them into one.
@@ -128,7 +133,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
     await env.DB.prepare("UPDATE people SET email_consent = CASE WHEN ?2 = 1 AND email IS NOT NULL THEN 1 ELSE email_consent END, lang = COALESCE(?3, lang), region = COALESCE(?4, region) WHERE id = ?1")
       .bind(person.id, d.marketing_consent === true && !third ? 1 : 0, lang, region).run();
     // Marketing SMS consent (schema_v9.sql): a ticked box on a form that took their phone number.
-    if (d.marketing_consent === true && !third && ph) await env.DB.prepare("UPDATE people SET sms_consent = 1 WHERE id = ?1 AND opt_out = 0").bind(person.id).run().catch(() => {});
+    // With phone codes on, only a proven number; an unproven one gets consent later if the visitor proves it (functions/api/verify/check.js).
+    if (d.marketing_consent === true && !third && ph && verified) await env.DB.prepare("UPDATE people SET sms_consent = 1 WHERE id = ?1 AND opt_out = 0").bind(person.id).run().catch(() => {});
+    if (otp && verified && ph) await env.DB.prepare("UPDATE people SET phone_verified_at = COALESCE(phone_verified_at, ?2) WHERE id = ?1").bind(person.id, now).run().catch(() => {});
     const mail = !duplicate && !third && autoEmail(env, type, d, lang || "en");
     if (mail) {
       const send = (async () => {
@@ -142,11 +149,12 @@ export async function onRequestPost({ request, env, waitUntil }) {
   } catch {}
   // The importer profile (schema_v9.sql): read what this action tells us (tool inputs, form answers) into the ten profile fields.
   // Referrals describe someone else's client, so they are skipped.
-  if (!third) { try { await applyFacts(env, person.id, fromSubmission(type, d), now); } catch {} }
+  // Unproven contact details only fill gaps, so typing someone else's number cannot rewrite what we know about them.
+  if (!third) { try { await applyFacts(env, person.id, fromSubmission(type, d), now, { fillOnly: !verified }); } catch {} }
 
   // Confirmation SMS by Ghala for the actions we promise by SMS (alerts, reminders, estimates, call backs). See lib/autosms.js.
   if (!third) {
-    const sms = autoSms(env, core, { type, data: d, personId: person.id, duplicate }).catch(() => {});
+    const sms = autoSms(env, core, { type, data: d, personId: person.id, duplicate, verified }).catch(() => {});
     if (waitUntil) waitUntil(sms); else await sms;
   }
   if (!duplicate) {

@@ -39,7 +39,7 @@ export async function onRequestGet({ request, env }) {
   }
   return json({ ok: true, me: who, owner, bdms: bdms(env).map((b) => ({ email: b.email, name: b.name })), labels: LABELS,
     people: list.map((p) => ({ id: p.id, name: p.name || "", phone: p.phone || "", email: p.email || "", stage: p.stage, mql_score: p.mql_score, profile_score: p.profile_score || 0,
-      owner: p.owner_bdm || "", last_seen: p.last_seen, opted_out: !!p.opt_out, profile: describe(p), unknown: missing(p).map((k) => LABELS[k]),
+      owner: p.owner_bdm || "", last_seen: p.last_seen, opted_out: !!p.opt_out, verified: !!p.phone_verified_at, profile: describe(p), unknown: missing(p).map((k) => LABELS[k]),
       last_call: lastCall[p.id] || null, uliza: asked[p.id] || [], reply: waiting[p.id] || null, semacall: p.semacall_status || "" })) });
 }
 

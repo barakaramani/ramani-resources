@@ -528,7 +528,7 @@ if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Rama
     var nw=P.filter(function(p){return p.reply;}).length; if(nw){ var bn=el("p","hb-note",nw+(nw===1?" importer is":" importers are")+" waiting for your SMS reply. They are at the top."); bn.style.cssText="font-weight:700;color:#9A3412"; L.appendChild(bn); }
     P.forEach(function(p){
       var c=el("article","hb-card sd-p"), left=el("div"), h=el("h3",null,p.name||"Unknown");
-      if(p.opted_out) h.appendChild(el("span","sd-tag","No SMS")); if(p.semacall) h.appendChild(el("span","sd-tag",p.semacall==="pushed"?"In SemaCall":p.semacall==="exported"?"In SemaCall file":"SemaCall failed")); left.appendChild(h);
+      if(p.opted_out) h.appendChild(el("span","sd-tag","No SMS")); if(p.verified) h.appendChild(el("span","sd-tag","Number verified")); if(p.semacall) h.appendChild(el("span","sd-tag",p.semacall==="pushed"?"In SemaCall":p.semacall==="exported"?"In SemaCall file":"SemaCall failed")); left.appendChild(h);
       var line=el("div","c"); if(p.phone){ var a=el("a",null,p.phone); a.href="tel:"+p.phone; line.appendChild(a); } if(p.owner) line.appendChild(document.createTextNode((p.phone?" · ":"")+"Owner: "+p.owner.split("@")[0])); left.appendChild(line);
       var w=el("div","sd-why"); Object.keys(p.profile||{}).forEach(function(k){ w.appendChild(el("span",null,k+": "+p.profile[k])); }); left.appendChild(w);
       if(p.unknown&&p.unknown.length) left.appendChild(el("p","hb-note","Still to learn: "+p.unknown.slice(0,5).join(", ")));

@@ -66,7 +66,7 @@ RAMANI.turnstileSiteKey = "0x4AAAAAAGQRZBKSEnEewVKg";
       var url = typeof u === "string" ? u : (u && u.url) || "";
       var path = url.indexOf(location.origin) === 0 ? url.slice(location.origin.length) : url;
       if (o && String(o.method || "").toUpperCase() === "POST" && typeof o.body === "string" &&
-          (path === RAMANI.endpoint || path === RAMANI.brainEndpoint || path === "/api/c/auth/start")) {
+          (path === RAMANI.endpoint || path === RAMANI.brainEndpoint || path === "/api/c/auth/start" || path === "/api/verify/start")) {
         return token().then(function (t) {
           var b; try { b = JSON.parse(o.body); } catch (e) { return plain.call(window, u, o); }
           if (t) b.turnstile = t;
@@ -145,4 +145,186 @@ RAMANI.turnstileSiteKey = "0x4AAAAAAGQRZBKSEnEewVKg";
     var go = function () { var s = document.createElement("script"); s.src = "/insights.js"; s.defer = true; document.head.appendChild(s); };
     if (document.head) go(); else document.addEventListener("DOMContentLoaded", go);
   }
+})();
+
+// Remembered visitor and phone codes.
+//  1. Forget after 30 days: the name, phone and email a visitor typed are kept in this browser so forms fill themselves.
+//     If no form was used here for 30 days they are cleared, so the next person on a shared computer does not see them.
+//     RAMANI.forgetMe() clears them at once; it is behind the "Not you?" links.
+//  2. Phone codes (only while the site says they are on, GET /api/verify): when a form would make us text a number
+//     (an alert, a reminder, "text me my results", a call back, or the SMS consent box), the visitor is asked once to
+//     confirm the number with a 4 digit SMS code. The form itself is never held back: it is saved straight away, and
+//     its SMS goes out as soon as the code is right (functions/api/verify/check.js). The code gives this browser a
+//     token for that number for 30 days ("vt"), sent with later forms so they are not asked again.
+(function () {
+  if (!window.fetch || !window.JSON) return;
+  var KEYS = ["ramani_me", "ramani_people", "ramani_lead_v1", "ramani_profile", "ramani_vt"], SEEN = "ramani_seen", DAY = 864e5;
+  function lsGet(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+  function lsPut(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  RAMANI.forgetMe = function () {
+    KEYS.forEach(function (k) { lsPut(k, null); }); lsPut(SEEN, null);
+    try { if (RAMANI.people && RAMANI.people.clear) RAMANI.people.clear(); } catch (e) {}
+    try { if (window.LEADGATE_API && window.LEADGATE_API.setLead) window.LEADGATE_API.setLead(null); } catch (e) {}
+    try { window.dispatchEvent(new CustomEvent("ramani-forgot")); } catch (e) {}
+  };
+  (function () {
+    var seen = Number(lsGet(SEEN)) || 0, known = lsGet("ramani_me") || lsGet("ramani_lead_v1");
+    if (!known) return;
+    if (!seen) lsPut(SEEN, Date.now()); else if (Date.now() - seen > 30 * DAY) RAMANI.forgetMe();
+  })();
+
+  // "Not you?" on the "Send me this" box, shown when it opens already filled in with someone's details.
+  function notYou() {
+    var f = document.getElementById("sm-f"); if (!f || document.getElementById("sm-notyou")) return;
+    var a = document.createElement("button"); a.type = "button"; a.id = "sm-notyou";
+    a.textContent = "Not you? Clear these details";
+    a.style.cssText = "justify-self:start;background:none;border:0;padding:2px 0;color:var(--muted,#4B5563);font:600 13px var(--sans,system-ui,sans-serif);text-decoration:underline;cursor:pointer";
+    a.addEventListener("click", function () {
+      RAMANI.forgetMe();
+      ["sm-email", "sm-phone"].forEach(function (id) { var i = document.getElementById(id); if (i) i.value = ""; });
+      var mk = document.getElementById("sm-mk"); if (mk) mk.checked = false;
+      a.hidden = true; var i = document.getElementById("sm-email"); if (i && !i.closest("[hidden]")) i.focus(); else if ((i = document.getElementById("sm-phone"))) i.focus();
+    });
+    var pn = f.querySelector(".sm-pn"); f.insertBefore(a, pn || f.firstChild);
+    var back = f.closest(".sm-back") || f.parentNode;
+    var upd = function () { var e = document.getElementById("sm-email"), p = document.getElementById("sm-phone"); a.hidden = !((e && e.value) || (p && p.value)); };
+    upd(); if (window.MutationObserver && back) new MutationObserver(upd).observe(back, { attributes: true, attributeFilter: ["hidden"] });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", function () { setTimeout(notYou, 0); }); else setTimeout(notYou, 0);
+  window.addEventListener("load", notYou);
+
+  // ---------- phone codes ----------
+  var SMS_TYPES = { callback_request: 1, finance_interest: 1, result_export: 1, rate_alert: 1, trip_alerts: 1, freedays_alert: 1, demurrage_alert: 1, repay_reminder: 1, season_alert: 1, import_plan: 1 };
+  var THIRD = { agent_referral: 1, bank_referral: 1 };
+  function norm(p) {
+    p = String(p || "").replace(/[^\d+]/g, ""); if (p[0] === "+") p = p.slice(1); if (p.indexOf("00") === 0) p = p.slice(2);
+    if (/^0[67]\d{8}$/.test(p)) p = "255" + p.slice(1); else if (/^[67]\d{8}$/.test(p)) p = "255" + p;
+    return /^\d{9,15}$/.test(p) ? "+" + p : null;
+  }
+  function tokenFor(ph) {
+    var all = lsGet("ramani_vt") || {}, t = all[ph]; if (!t) return null;
+    var m = /^v1\.(\d+)\.(\d+)\./.exec(t); if (!m || Number(m[2]) * 1000 < Date.now() + 60e3) return null;
+    return t;
+  }
+  function keepToken(ph, t) { var all = lsGet("ramani_vt") || {}; all[ph] = t; lsPut("ramani_vt", all); }
+  var status = null;
+  function otpOn() {
+    if (status) return status;
+    var c = null; try { c = sessionStorage.getItem("ramani_otp_on"); } catch (e) {}
+    if (c === "1" || c === "0") return (status = Promise.resolve(c === "1"));
+    return (status = inner("/api/verify", { method: "GET" }).then(function (r) { return r.ok ? r.json() : { on: false }; }).then(function (j) {
+      var on = !!(j && j.on); try { sessionStorage.setItem("ramani_otp_on", on ? "1" : "0"); } catch (e) {} return on;
+    }, function () { return false; }));
+  }
+  function sw() { try { return localStorage.getItem("rg_lang") === "sw"; } catch (e) { return false; } }
+  var MSG = {
+    title: ["Confirm your number", "Thibitisha namba yako"],
+    why: ["We will text a 4 digit code to {p}. Confirming it lets us send your SMS, and stops anyone else using your number.", "Tutatuma namba ya tarakimu 4 kwa SMS kwenda {p}. Ukiithibitisha tutakutumia SMS yako, na hakuna mwingine atakayetumia namba yako."],
+    send: ["Send code", "Tuma namba"], later: ["Not now", "Sio sasa"],
+    enter: ["Enter the 4 digit code we sent to {p}.", "Weka namba ya tarakimu 4 tuliyotuma kwenda {p}."],
+    code: ["Code", "Namba"], check: ["Confirm", "Thibitisha"], again: ["Send a new code", "Tuma namba mpya"],
+    ok: ["Number confirmed. Your SMS is on its way.", "Namba imethibitishwa. SMS yako inakuja."],
+    wrong_code: ["That code is not right. Check the SMS and try again.", "Namba si sahihi. Angalia SMS ujaribu tena."],
+    expired: ["That code has expired. Send a new one.", "Namba imeisha muda. Omba mpya."],
+    too_many_tries: ["Too many tries. Send a new code.", "Umejaribu mara nyingi. Omba namba mpya."],
+    too_many_codes: ["Too many codes for this number today. You can still use the site; we will not text you until it is confirmed.", "Namba nyingi mno leo. Unaweza kuendelea kutumia tovuti; hatutatuma SMS hadi namba ithibitishwe."],
+    daily_budget: ["We cannot send codes right now. Please try again later.", "Hatuwezi kutuma namba sasa hivi. Jaribu tena baadaye."],
+    wait: ["Please wait a few seconds before asking for a new code.", "Subiri sekunde chache kabla ya kuomba namba mpya."],
+    other: ["Something went wrong. Please try again.", "Kuna tatizo. Jaribu tena."]
+  };
+  function t(k, ph) { var m = MSG[k] || MSG.other; return m[sw() ? 1 : 0].replace("{p}", ph || ""); }
+
+  var open = false;
+  function ask(ph) {
+    if (open || !document.body) return;
+    try { if (sessionStorage.getItem("ramani_vt_skip_" + ph)) return; } catch (e) {}
+    open = true;
+    var last = document.activeElement;
+    var back = document.createElement("div"); back.id = "rg-otp"; back.setAttribute("data-noi18n", "");
+    back.style.cssText = "position:fixed;inset:0;z-index:2147482000;background:rgba(8,20,10,.55);display:grid;place-items:center;padding:16px";
+    var box = document.createElement("div"); box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "rg-otp-t");
+    box.style.cssText = "width:min(400px,100%);background:#fff;color:#1F2937;border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.3);font:400 15px/1.45 Inter,system-ui,sans-serif;display:grid;gap:12px";
+    var h = document.createElement("h2"); h.id = "rg-otp-t"; h.style.cssText = "margin:0;font-size:19px;line-height:1.25"; h.textContent = t("title");
+    var p = document.createElement("p"); p.style.cssText = "margin:0;color:#4B5563"; p.textContent = t("why", ph);
+    var lab = document.createElement("label"); lab.style.cssText = "display:grid;gap:5px;font-weight:600;font-size:14px"; lab.hidden = true;
+    var lt = document.createElement("span"); lt.textContent = t("code");
+    var inp = document.createElement("input"); inp.type = "text"; inp.inputMode = "numeric"; inp.autocomplete = "one-time-code"; inp.maxLength = 4; inp.pattern = "[0-9]*";
+    inp.style.cssText = "font:600 22px/1 ui-monospace,monospace;letter-spacing:.4em;text-align:center;border:1px solid #C9D2E3;border-radius:10px;padding:10px 12px;width:100%;box-sizing:border-box";
+    lab.appendChild(lt); lab.appendChild(inp);
+    var err = document.createElement("p"); err.setAttribute("aria-live", "polite"); err.style.cssText = "margin:0;min-height:1em;color:#B42318;font-size:13px";
+    var row = document.createElement("div"); row.style.cssText = "display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap";
+    var no = document.createElement("button"); no.type = "button"; no.textContent = t("later");
+    no.style.cssText = "background:none;border:0;color:#4B5563;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;padding:6px 0;text-decoration:underline";
+    var again = document.createElement("button"); again.type = "button"; again.textContent = t("again"); again.hidden = true;
+    again.style.cssText = no.style.cssText;
+    var go = document.createElement("button"); go.type = "button"; go.textContent = t("send");
+    go.style.cssText = "background:var(--brand,#1E7B3A);color:var(--brand-ink,#fff);font:700 15px Inter,system-ui,sans-serif;border:0;border-radius:10px;padding:12px 18px;cursor:pointer";
+    var left = document.createElement("div"); left.style.cssText = "display:flex;gap:14px"; left.appendChild(no); left.appendChild(again);
+    row.appendChild(left); row.appendChild(go);
+    box.appendChild(h); box.appendChild(p); box.appendChild(lab); box.appendChild(err); box.appendChild(row);
+    back.appendChild(box); document.body.appendChild(back); go.focus();
+
+    var stage = "start", busy = false;
+    function close(skip) {
+      if (skip) { try { sessionStorage.setItem("ramani_vt_skip_" + ph, "1"); } catch (e) {} if (window.rtrack) window.rtrack("phone_code_skipped", {}); }
+      back.remove(); open = false; if (last && last.focus) try { last.focus(); } catch (e) {}
+    }
+    function post(path, body) {
+      return window.fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json().catch(function () { return { ok: false }; }); }, function () { return { ok: false }; });
+    }
+    function send() {
+      busy = true; go.disabled = true; again.disabled = true; err.textContent = "";
+      post("/api/verify/start", { phone: ph }).then(function (j) {
+        busy = false; go.disabled = false; again.disabled = false;
+        if (j && j.ok) {
+          stage = "check"; p.textContent = t("enter", ph); lab.hidden = false; go.textContent = t("check"); again.hidden = true;
+          setTimeout(function () { if (stage === "check") again.hidden = false; }, 30000); inp.value = ""; inp.focus();
+          if (window.rtrack) window.rtrack("phone_code_sent", {});
+        } else { err.textContent = t(j && j.error); if (j && (j.error === "too_many_codes" || j.error === "daily_budget")) go.disabled = true; }
+      });
+    }
+    function check() {
+      var code = inp.value.replace(/\D/g, ""); if (code.length !== 4) { err.textContent = t("wrong_code"); inp.focus(); return; }
+      busy = true; go.disabled = true; err.textContent = "";
+      post("/api/verify/check", { phone: ph, code: code }).then(function (j) {
+        busy = false; go.disabled = false;
+        if (j && j.ok && j.token) {
+          keepToken(ph, j.token); lab.hidden = true; row.hidden = true; h.textContent = t("ok"); p.textContent = "";
+          if (window.rtrack) window.rtrack("phone_verified", {});
+          setTimeout(function () { close(false); }, 2200);
+        } else {
+          err.textContent = t(j && j.error);
+          if (j && (j.error === "expired" || j.error === "too_many_tries")) { again.hidden = false; inp.value = ""; }
+          inp.focus();
+        }
+      });
+    }
+    go.addEventListener("click", function () { if (busy) return; if (stage === "start") send(); else check(); });
+    again.addEventListener("click", function () { if (!busy) send(); });
+    no.addEventListener("click", function () { close(true); });
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); go.click(); } });
+    inp.addEventListener("input", function () { inp.value = inp.value.replace(/\D/g, "").slice(0, 4); if (inp.value.length === 4 && !busy) check(); });
+    back.addEventListener("keydown", function (e) { if (e.key === "Escape") close(true); });
+  }
+
+  var inner = window.fetch;
+  window.fetch = function (u, o) {
+    try {
+      var url = typeof u === "string" ? u : (u && u.url) || "";
+      var path = url.indexOf(location.origin) === 0 ? url.slice(location.origin.length) : url;
+      if (path === RAMANI.endpoint && o && String(o.method || "").toUpperCase() === "POST" && typeof o.body === "string") {
+        var b = JSON.parse(o.body), d = (b && b.data) || {};
+        lsPut(SEEN, Date.now()); // a form was used: the 30 days start again
+        var ph = !THIRD[b.type] && norm(d.phone || d.whatsapp);
+        var texts = ph && (SMS_TYPES[b.type] || d.marketing_consent === true) && !(b.type === "result_export" && d.channel && d.channel !== "sms");
+        if (ph) {
+          var vt = tokenFor(ph);
+          if (vt) { b.vt = vt; var o2 = {}; for (var k in o) o2[k] = o[k]; o2.body = JSON.stringify(b); return inner.call(window, u, o2); }
+          if (texts) otpOn().then(function (on) { if (on) setTimeout(function () { ask(ph); }, 300); });
+        }
+      }
+    } catch (x) {}
+    return inner.apply(window, arguments);
+  };
 })();
