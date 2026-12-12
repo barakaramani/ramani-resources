@@ -98,7 +98,8 @@ h2.cm-h{font-size:clamp(26px,3.4vw,38px);line-height:1.15;letter-spacing:-.025em
       var act=action(type,d), dup=!!(act&&p.a.indexOf(act)>=0);
       if(dup) db.blocked=(db.blocked||0)+1; else if(act) p.a.push(act);
       put(PK,db);
-      if(!THIRD[type]){ var me={id:id}; if(p.name) me.name=p.name; if(p.email) me.email=p.email; if(p.phone) me.phone=p.phone; put(MK,me); }
+      var bz=THIRD[type]?"":(d.business||d.company); if(bz&&!p.business) p.business=String(bz).slice(0,120);
+      if(!THIRD[type]){ var me={id:id}; if(p.name) me.name=p.name; if(p.business) me.business=p.business; if(p.email) me.email=p.email; if(p.phone) me.phone=p.phone; put(MK,me); }
       return {id:id,isNew:isNew,duplicate:dup};
     }
   };
@@ -243,8 +244,8 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
     back=document.createElement("div"); back.className="hb-back"; back.hidden=true;
     back.innerHTML='<div class="hb-modal" role="dialog" aria-modal="true" aria-labelledby="hg-t"><h2 id="hg-t"></h2><p id="hg-p"></p>'+
       '<form novalidate id="hg-f"><div class="hb-f"><label for="hg-name" id="hg-ln"></label><input id="hg-name" autocomplete="name"></div>'+
+      '<div class="hb-f"><label for="hg-biz" id="hg-lb"></label><input id="hg-biz" autocomplete="organization"></div>'+
       '<div class="hb-f"><label for="hg-phone" id="hg-lp"></label><input id="hg-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+255 7xx xxx xxx"></div>'+
-      '<div class="hb-f"><label for="hg-email" id="hg-le"></label><input id="hg-email" type="email" autocomplete="email"></div>'+
       '<label class="hb-cons"><input type="checkbox" id="hg-ok"><span id="hg-lc"></span></label>'+
       '<span class="hb-err" id="hg-err" aria-live="polite"></span>'+
       '<div class="hb-acts" style="justify-content:space-between"><button type="button" class="hb-btn g sm" id="hg-x"></button><button type="submit" class="hb-btn" id="hg-go"></button></div></form></div>';
@@ -255,30 +256,30 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
     back.addEventListener("keydown",function(e){ if(e.key==="Escape") close(); });
     $("hg-f").addEventListener("submit",function(e){
       e.preventDefault();
-      var n=$("hg-name").value.trim(), ph=$("hg-phone").value.replace(/[\s()-]/g,""), em=$("hg-email").value.trim().toLowerCase(), err="";
-      if(!n) err=SW()?"Tafadhali andika jina lako.":"Please enter your name.";
-      else if(!/^(\+?255|0)[67]\d{8}$/.test(ph)) err=SW()?"Tafadhali andika namba ya simu ya Tanzania, kwa mfano +255 712 345 678.":"Please enter a Tanzanian phone number, for example +255 712 345 678.";
-      else if(em&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) err=SW()?"Barua pepe si sahihi.":"That email address does not look right.";
+      var n=$("hg-name").value.trim(), bz=$("hg-biz").value.trim(), ph=$("hg-phone").value.replace(/[\s()-]/g,""), err="";
+      if(!n) err=SW()?"Tafadhali andika jina lako kamili.":"Please enter your full name.";
+      else if(!bz) err=SW()?"Tafadhali andika jina la kampuni au biashara yako.":"Please enter your company or business name.";
+      else if(!/^(\+?255|0)[67]\d{8}$/.test(ph)) err=SW()?"Tafadhali andika namba yako ya WhatsApp, kwa mfano +255 712 345 678.":"Please enter your WhatsApp number, for example +255 712 345 678.";
       else if(!$("hg-ok").checked) err=SW()?"Tafadhali kubali tukutumie ulichoomba.":"Please agree so we can send you what you asked for.";
       $("hg-err").textContent=err; if(err) return;
-      var d={name:n,phone:ph,marketing_consent:true,tools_page:ctx,language:SW()?"sw":"en"}; if(em) d.email=em;
+      var d={name:n,business:bz,phone:ph,marketing_consent:true,tools_page:ctx,language:SW()?"sw":"en"};
       if(window.RAMANI&&RAMANI.send) RAMANI.send("tool_lead",d,{quiet:true});
-      var f=cb; back.hidden=true; cb=null; if(f) f(me()||{name:n,phone:ph,email:em});
+      var f=cb; back.hidden=true; cb=null; if(f) f(me()||{name:n,business:bz,phone:ph});
     });
   }
   function close(){ if(back) back.hidden=true; cb=null; }
   window.RGate={
     me:me,
     need:function(context,title,fn){
-      var m=me(); if(m&&m.phone){ fn(m); return; }
+      var m=me(); if(m&&m.phone&&m.name&&(m.business||m.company)){ fn(m); return; }
       if(!back) build(); ctx=context||""; cb=fn;
       var $=function(i){return document.getElementById(i);};
       $("hg-t").textContent=title||(SW()?"Karibu":"One quick step");
-      $("hg-p").textContent=SW()?"Ni bure. Acha jina na namba yako ya simu mara moja tu, hatutakuuliza tena kwenye zana yoyote ya Ramani.":"It is free. Leave your name and phone number once and we will not ask again on any Ramani tool.";
-      $("hg-ln").textContent=SW()?"Jina kamili":"Full name"; $("hg-lp").textContent=SW()?"Namba ya simu":"Phone number"; $("hg-le").textContent=SW()?"Barua pepe (si lazima)":"Email (optional)";
-      $("hg-lc").textContent=SW()?"Ndiyo, Ramani inaweza kunitumia nilichoomba pamoja na vidokezo na zana mpya kwa SMS na barua pepe. Naweza kujiondoa wakati wowote.":"Yes, Ramani may send me what I asked for, plus tips and new tools, by SMS and email. I can unsubscribe at any time.";
+      $("hg-p").textContent=SW()?"Ni bure. Acha jina lako, kampuni na namba yako ya WhatsApp mara moja tu, hatutakuuliza tena kwenye zana yoyote ya Ramani.":"It is free. Leave your name, company and WhatsApp number once and we will not ask again on any Ramani tool.";
+      $("hg-ln").textContent=SW()?"Jina kamili":"Full name"; $("hg-lb").textContent=SW()?"Jina la kampuni au biashara":"Company or business name"; $("hg-lp").textContent=SW()?"Namba ya WhatsApp":"WhatsApp number";
+      $("hg-lc").textContent=SW()?"Ndiyo, Ramani inaweza kunitumia nilichoomba pamoja na vidokezo na zana mpya kwa WhatsApp na SMS. Naweza kujiondoa wakati wowote.":"Yes, Ramani may send me what I asked for, plus tips and new tools, on WhatsApp and SMS. I can stop them at any time.";
       $("hg-x").textContent=SW()?"Si sasa":"Not now"; $("hg-go").textContent=SW()?"Endelea":"Continue"; $("hg-err").textContent="";
-      if(m){ if(m.name) $("hg-name").value=m.name; if(m.email) $("hg-email").value=m.email; }
+      if(m){ if(m.name) $("hg-name").value=m.name; if(m.business||m.company) $("hg-biz").value=m.business||m.company; if(m.phone) $("hg-phone").value=m.phone; }
       back.hidden=false; $("hg-name").focus();
     }
   };

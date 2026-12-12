@@ -281,7 +281,8 @@ document.getElementById("q").addEventListener("click",function(){ document.getEl
       var act=action(type,d), dup=!!(act&&p.a.indexOf(act)>=0);
       if(dup) db.blocked=(db.blocked||0)+1; else if(act) p.a.push(act);
       put(PK,db);
-      if(!THIRD[type]){ var me={id:id}; if(p.name) me.name=p.name; if(p.email) me.email=p.email; if(p.phone) me.phone=p.phone; put(MK,me); }
+      var bz=THIRD[type]?"":(d.business||d.company); if(bz&&!p.business) p.business=String(bz).slice(0,120);
+      if(!THIRD[type]){ var me={id:id}; if(p.name) me.name=p.name; if(p.business) me.business=p.business; if(p.email) me.email=p.email; if(p.phone) me.phone=p.phone; put(MK,me); }
       return {id:id,isNew:isNew,duplicate:dup};
     }
   };

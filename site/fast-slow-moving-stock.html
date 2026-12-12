@@ -375,7 +375,8 @@ a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-conten
       var act=action(type,d), dup=!!(act&&p.a.indexOf(act)>=0);
       if(dup) db.blocked=(db.blocked||0)+1; else if(act) p.a.push(act);
       put(PK,db);
-      if(!THIRD[type]){ var me={id:id}; if(p.name) me.name=p.name; if(p.email) me.email=p.email; if(p.phone) me.phone=p.phone; put(MK,me); }
+      var bz=THIRD[type]?"":(d.business||d.company); if(bz&&!p.business) p.business=String(bz).slice(0,120);
+      if(!THIRD[type]){ var me={id:id}; if(p.name) me.name=p.name; if(p.business) me.business=p.business; if(p.email) me.email=p.email; if(p.phone) me.phone=p.phone; put(MK,me); }
       return {id:id,isNew:isNew,duplicate:dup};
     }
   };
@@ -1449,7 +1450,7 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
   else showStage(C.stages.some(function(x){return x.id===start})?start:C.stages[0].id,false);
 })();
 </script>
-<script>window.LEADGATE={"page": "wholesalers", "results": "#plRows td:nth-child(4), #plRows td:nth-child(5), #plRows td:nth-child(6), #v-bulk .side .kpi, #v-repay .side .kpi, #dlRows td:nth-child(3), #dlRows td:nth-child(4), #dlRows td:nth-child(5), #ssRows td:nth-child(4), #ssRows td:nth-child(5), #ssCards .kpi .v, #ssCards .kpi .d, #plPreview, #dlRows td:nth-child(6), #dlCmp .kpi .v, #olSum, #crOver pre, #mvKpis .kpi .v, #mvRows td:nth-child(5), #mvRows td:nth-child(6), [data-result=cash] .kpi .v, #cb-check", "actions": "#plCopy, #plWa, #plResend", "title": "See your results", "bar": "Free tools. Leave your email and phone to see your prices, totals and dates."};</script>
+<script>window.LEADGATE={"page": "wholesalers", "results": "#plRows td:nth-child(4), #plRows td:nth-child(5), #plRows td:nth-child(6), #v-bulk .side .kpi, #v-repay .side .kpi, #dlRows td:nth-child(3), #dlRows td:nth-child(4), #dlRows td:nth-child(5), #ssRows td:nth-child(4), #ssRows td:nth-child(5), #ssCards .kpi .v, #ssCards .kpi .d, #plPreview, #dlRows td:nth-child(6), #dlCmp .kpi .v, #olSum, #crOver pre, #mvKpis .kpi .v, #mvRows td:nth-child(5), #mvRows td:nth-child(6), [data-result=cash] .kpi .v, #cb-check", "actions": "#plCopy, #plWa, #plResend", "title": "See your results", "bar": "Free tools. Leave your name, company and WhatsApp number to see your prices, totals and dates."};</script>
 <script>
 (function(){
   var C=window.LEADGATE||{}; if(!C.results&&!C.actions) return;
@@ -1459,6 +1460,7 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
   var KEY="ramani_lead_v1", MEM=null;
   var FREE=["gmail.com","googlemail.com","yahoo.com","yahoo.co.uk","ymail.com","hotmail.com","outlook.com","live.com","msn.com","icloud.com","me.com","aol.com","proton.me","protonmail.com","gmx.com","mail.com","yandex.com","zoho.com"];
   function getLead(){ try{ return JSON.parse(localStorage.getItem(KEY)||"null")||MEM; }catch(e){ return MEM; } }
+  function complete(L){ return !!L&&(L.via==="registration"||(!!L.name&&!!L.phone&&!!L.business)); }
   function setLead(v){ MEM=v; try{ if(v) localStorage.setItem(KEY,JSON.stringify(v)); else localStorage.removeItem(KEY); }catch(e){} }
 
   var css=document.createElement("style");
@@ -1494,9 +1496,10 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
     '<h2 id="lg-t"></h2><p id="lg-p"></p>'+
     '<form novalidate id="lg-f">'+
     '<label class="l">Full name<input type="text" id="lg-name" autocomplete="name"></label>'+
-    '<label class="l">Phone number<input type="tel" id="lg-phone" inputmode="tel" autocomplete="tel" placeholder="+255 7xx xxx xxx"></label>'+
-    '<label class="l"><span id="lg-el">Email (optional)</span><input type="email" id="lg-email" autocomplete="email"></label>'+
-    '<label class="c"><input type="checkbox" id="lg-ok"><span>Yes, Ramani may also send me tips, new tools and offers by email and SMS. Optional. I can unsubscribe at any time.</span></label>'+
+    '<label class="l">Company or business name<input type="text" id="lg-biz" autocomplete="organization"></label>'+
+    '<label class="l">WhatsApp number<input type="tel" id="lg-phone" inputmode="tel" autocomplete="tel" placeholder="+255 7xx xxx xxx"></label>'+
+    (C.workEmail?'<label class="l"><span id="lg-el">Work email</span><input type="email" id="lg-email" autocomplete="email"></label>':'')+
+    '<label class="c"><input type="checkbox" id="lg-ok"><span>Yes, Ramani may also send me tips, new tools and offers on WhatsApp and SMS. Optional. I can stop them at any time.</span></label>'+
     '<span class="lg-pn">We use your details to give you your results and to answer your requests. <a id="lg-priv" target="_blank" rel="noopener">How Ramani uses your data</a></span>'+
     '<span class="err" id="lg-err" aria-live="polite"></span>'+
     '<div class="lg-row"><button type="button" class="lg-skip" id="lg-skip">Not now</button><button type="submit" class="go" id="lg-go">Continue</button></div>'+
@@ -1507,16 +1510,17 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
   $("lg-t").textContent=GR?(C.title||"See your results"):"Save, share or send your results";
   $("lg-priv").href=(window.RAMANI&&window.RAMANI.privacyUrl)||"https://www.ramani.io/privacy-policy";
   $("lg-p").textContent=GR?(C.text||"Free to use. Leave your contact details once and every free Ramani tool opens for you."):"Your results are free. Leave your details once to save, download, share or send them, and you will not be asked again on any Ramani tool.";
-  if(C.workEmail){ $("lg-el").textContent="Work email"; $("lg-email").placeholder="name@yourbank.co.tz"; }
+  if(C.workEmail) $("lg-email").placeholder="name@yourbank.co.tz";
 
   var lastFocus=null, pendingEl=null;
-  function open(){ lastFocus=document.activeElement; back.hidden=false; $("lg-name").focus(); if(window.rtrack) window.rtrack("lead_form_shown",{}); }
+  var afterFn=null;
+  function open(fn){ afterFn=typeof fn==="function"?fn:null; lastFocus=document.activeElement; back.hidden=false; $("lg-name").focus(); if(window.rtrack) window.rtrack("lead_form_shown",{}); }
   function close(){ back.hidden=true; if(lastFocus&&lastFocus.focus) lastFocus.focus(); }
   function lock(){ document.body.classList.add("lead-locked"); bar.hidden=!GR; }
   function unlock(){ document.body.classList.remove("lead-locked"); bar.hidden=true; }
 
   bb.addEventListener("click",open);
-  $("lg-skip").addEventListener("click",function(){ pendingEl=null; close(); });
+  $("lg-skip").addEventListener("click",function(){ pendingEl=null; afterFn=null; close(); });
   back.addEventListener("click",function(e){ if(e.target===back) close(); });
   document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&!back.hidden) close(); });
   document.addEventListener("click",function(e){
@@ -1529,21 +1533,24 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
 
   $("lg-f").addEventListener("submit",function(e){
     e.preventDefault();
-    var name=$("lg-name").value.trim(), email=$("lg-email").value.trim().toLowerCase(), phone=$("lg-phone").value.replace(/[\s()-]/g,""), err="";
+    var name=$("lg-name").value.trim(), biz=$("lg-biz").value.trim(), email=C.workEmail?$("lg-email").value.trim().toLowerCase():"", phone=$("lg-phone").value.replace(/[\s()-]/g,""), err="";
     var dom=email.split("@")[1]||"";
-    if(!name) err="Enter your name.";
-    else if((email||C.workEmail)&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) err=C.workEmail?"Enter your work email address.":"Check your email address, or leave it empty.";
+    if(!name) err="Enter your full name.";
+    else if(!biz) err="Enter your company or business name.";
+    else if(!/^\+?\d{9,15}$/.test(phone)) err="Enter your WhatsApp number, for example +255 712 345 678.";
+    else if(C.workEmail&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) err="Enter your work email address.";
     else if(C.workEmail&&FREE.indexOf(dom)>=0) err="Please use your work email, not a personal "+dom+" address.";
-    else if(!/^\+?\d{9,15}$/.test(phone)) err="Enter your phone number, for example +255 712 345 678.";
     $("lg-err").textContent=err;
     if(err) return;
     var mk=$("lg-ok").checked;
-    setLead({name:name,email:email,phone:phone,marketing:mk,page:C.page||"",at:new Date().toISOString()});
-    if(window.RAMANI) window.RAMANI.send("tool_lead",{name:name,email:email,phone:phone,marketing_consent:mk,tools_page:C.page||""});
+    setLead({name:name,business:biz,email:email,phone:phone,marketing:mk,page:C.page||"",at:new Date().toISOString()});
+    var td={name:name,business:biz,phone:phone,marketing_consent:mk,tools_page:C.page||""}; if(email) td.email=email;
+    if(window.RAMANI) window.RAMANI.send("tool_lead",td);
     if(window.rtrack) window.rtrack("lead_submitted",{marketing_consent:mk});
     try{ window.dispatchEvent(new CustomEvent("ramani-lead")); }catch(x){}
     close(); unlock();
-    if(pendingEl){ var x=pendingEl; pendingEl=null; setTimeout(function(){ x.click(); },60); } // finish what they asked for
+    if(afterFn){ var fn=afterFn; afterFn=null; fn(getLead()); } // finish what they asked for
+    else if(pendingEl){ var x=pendingEl; pendingEl=null; setTimeout(function(){ x.click(); },60); }
   });
 
   var reset=document.createElement("button"); reset.type="button"; reset.className="lg-reset"; reset.textContent="Use different contact details";
@@ -1559,135 +1566,123 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
       if(g) d.interests=[].slice.call(g.querySelectorAll(".chips input:checked")).map(function(x){return x.value;});
       if(d.name&&window.RAMANI) window.RAMANI.send("registration",d);
     }
-    if(!getLead()){ setLead({via:"registration",page:C.page||"",at:new Date().toISOString()}); unlock(); }
+    if(!complete(getLead())){ setLead({via:"registration",page:C.page||"",at:new Date().toISOString()}); unlock(); }
   }).observe(st,{childList:true,characterData:true,subtree:true}); }
 
-  // Ask once: a visitor who already left an email and phone on any Ramani page is not asked again.
+  // Ask once: a visitor who already left their name, company and WhatsApp number on any Ramani page is not asked again.
+  // Details saved before the company name was asked for count as missing, so the form opens with what we have filled in.
   var P=window.RAMANI&&window.RAMANI.people, me=P&&P.me();
-  if(!getLead()&&me&&me.email&&me.phone&&!(C.workEmail&&FREE.indexOf(me.email.split("@")[1]||"")>=0)) setLead({name:me.name||"",email:me.email,phone:me.phone,via:"known_contact",page:C.page||"",at:new Date().toISOString()});
-  if(me){ if(me.name) $("lg-name").value=me.name; if(me.email) $("lg-email").value=me.email; if(me.phone) $("lg-phone").value=me.phone; }
+  var meBiz=me&&(me.business||me.company)||"";
+  if(!complete(getLead())&&me&&me.name&&me.phone&&meBiz&&!(C.workEmail&&!(me.email&&FREE.indexOf(me.email.split("@")[1]||"")<0))) setLead({name:me.name,business:meBiz,email:me.email||"",phone:me.phone,via:"known_contact",page:C.page||"",at:new Date().toISOString()});
+  var L0=getLead()||{};
+  if(me||L0.phone){ var pf=function(id,v){ if(v&&$(id)&&!$(id).value) $(id).value=v; }; pf("lg-name",L0.name||(me&&me.name)); pf("lg-biz",L0.business||meBiz); pf("lg-phone",L0.phone||(me&&me.phone)); if(C.workEmail) pf("lg-email",L0.email||(me&&me.email)); }
 
   window.LEADGATE_API={open:open,getLead:getLead,setLead:setLead,locked:function(){return document.body.classList.contains("lead-locked");}};
-  if(getLead()) unlock(); else lock();
+  if(complete(getLead())) unlock(); else lock();
 })();
 </script>
 <script>
 (function(){
-  // "Send me this": a button after every [data-result] block. Users get their result by email or SMS.
-  // Email and phone are needed to deliver it. Marketing consent is a separate, optional tick.
+  // "Get it on WhatsApp": a button after every [data-result] block. The result is saved with a short code (R-K7Q2M),
+  // then WhatsApp opens with a message to Ramani that carries the code. When the visitor presses send, Ramani's
+  // WhatsApp replies with the result in a few seconds (the ramani-leads Worker looks the code up at /api/wa/<code>).
+  // The visitor's name, company and WhatsApp number come from the lead form (LEADGATE), asked once.
   var R=window.RAMANI=window.RAMANI||{};
   var LKEY="ramani_lead_v1";
+  var WA=String(R.whatsapp||"255747133386").replace(/\D/g,"");
   function getLead(){ if(window.LEADGATE_API) return window.LEADGATE_API.getLead()||{}; try{ return JSON.parse(localStorage.getItem(LKEY)||"null")||{}; }catch(e){ return {}; } }
-  function setLead(v){ if(window.LEADGATE_API) return window.LEADGATE_API.setLead(v); try{ localStorage.setItem(LKEY,JSON.stringify(v)); }catch(e){} }
   function el(t,c,x){ var e=document.createElement(t); if(c) e.className=c; if(x!=null) e.textContent=x; return e; }
+  function sw(){ return (document.documentElement.lang||"").indexOf("sw")===0; }
   var $=function(id){ return document.getElementById(id); };
 
   var css=document.createElement("style");
   css.textContent=
-    ".sm-btn{display:inline-flex;align-items:center;gap:6px;margin:12px 0 4px;font:700 14px var(--sans);color:var(--brand-text,var(--brand));background:var(--surface);border:1px solid var(--brand);border-radius:10px;padding:8px 14px;cursor:pointer}"+
-    ".sm-btn:hover{background:var(--brand-soft)}.sm-after{grid-column:1/-1;justify-self:start;align-self:start;width:auto}"+
+    ".sm-btn{display:inline-flex;align-items:center;gap:8px;margin:12px 0 4px;font:700 14px var(--sans);color:#fff;background:#1FA855;border:0;border-radius:10px;padding:9px 15px;cursor:pointer}"+
+    ".sm-btn:hover{background:#178A45}.sm-btn svg{width:18px;height:18px;flex:none;fill:currentColor}.sm-after{grid-column:1/-1;justify-self:start;align-self:start;width:auto}"+
     ".sm-back{position:fixed;inset:0;z-index:70;background:rgba(8,20,10,.55);display:grid;place-items:center;padding:16px}"+
-    ".sm-modal{background:var(--surface);color:var(--ink);border-radius:16px;padding:22px;width:100%;max-width:460px;max-height:90vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.3);font-family:var(--sans)}"+
-    ".sm-modal h2{margin:0 0 4px;font-size:21px;font-weight:800;letter-spacing:-.02em}"+
-    ".sm-modal p{margin:0 0 12px;color:var(--muted);font-size:14px}"+
-    ".sm-ch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}"+
-    ".sm-ch button{font:700 14px var(--sans);border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:10px 6px;cursor:pointer}"+
-    ".sm-ch button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brand-ink)}"+
-    ".sm-modal form{display:grid;gap:10px}"+
-    ".sm-modal label.l{display:grid;gap:5px;font-weight:600;font-size:14px}"+
-    ".sm-modal input[type=email],.sm-modal input[type=tel]{font:500 16px var(--sans);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}"+
-    ".sm-modal .c{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);font-weight:400}"+
-    ".sm-modal .c input{margin-top:3px;accent-color:var(--brand);flex:none;width:16px;height:16px;padding:0;min-width:0}"+
-    ".sm-prev{background:var(--bg);border-radius:10px;padding:10px 12px;font:500 12px/1.45 var(--mono);white-space:pre-wrap;max-height:150px;overflow:auto;color:var(--muted)}"+
+    ".sm-modal{background:var(--surface);color:var(--ink);border-radius:16px;padding:22px;width:100%;max-width:440px;max-height:90vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.3);font-family:var(--sans)}"+
+    ".sm-modal h2{margin:0 0 6px;font-size:21px;font-weight:800;letter-spacing:-.02em}"+
+    ".sm-modal p{margin:0 0 12px;color:var(--muted);font-size:14.5px}"+
+    ".sm-code{display:inline-block;font:700 18px var(--mono);letter-spacing:.08em;background:var(--bg);border-radius:8px;padding:6px 10px;margin:0 0 12px}"+
     ".sm-row{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}"+
-    ".sm-go{background:var(--brand);color:var(--brand-ink);font:700 15px var(--sans);border:0;border-radius:10px;padding:12px 18px;cursor:pointer}"+
-    ".sm-x{background:none;border:0;color:var(--muted);font:600 14px var(--sans);cursor:pointer;padding:6px 0}"+
-    ".sm-err{color:var(--warn);font-size:13px;min-height:1em}"+
-    ".sm-ok{background:var(--brand-soft);border-radius:10px;padding:12px;font-size:14px}"+
-    ".sm-wa{font:600 14px var(--sans);color:var(--brand-text,var(--brand))}"+
-    ".sm-pn{font-size:12px;color:var(--muted)}.sm-pn a{color:var(--brand-text,var(--brand))}";
+    ".sm-go{display:inline-flex;align-items:center;gap:8px;background:#1FA855;color:#fff;font:700 15px var(--sans);border:0;border-radius:10px;padding:12px 18px;cursor:pointer;text-decoration:none}"+
+    ".sm-x{background:none;border:0;color:var(--muted);font:600 14px var(--sans);cursor:pointer;padding:6px 0}";
   document.head.appendChild(css);
 
-  var back=el("div","sm-back"); back.hidden=true;
-  back.innerHTML='<div class="sm-modal" role="dialog" aria-modal="true" aria-labelledby="sm-t">'+
-    '<h2 id="sm-t">Send me this</h2><p id="sm-p"></p>'+
-    '<div class="sm-ch" role="group" aria-label="Send by"><button type="button" data-ch="email">Email</button><button type="button" data-ch="sms">SMS</button></div>'+
-    '<form novalidate id="sm-f">'+
-    '<label class="l" id="sm-el">Email<input type="email" id="sm-email" autocomplete="email"></label>'+
-    '<label class="l" id="sm-pl">Phone<input type="tel" id="sm-phone" inputmode="tel" autocomplete="tel" placeholder="+255 7xx xxx xxx"></label>'+
-    '<div class="sm-prev" id="sm-prev" aria-label="What we will send"></div>'+
-    '<label class="c"><input type="checkbox" id="sm-mk"><span>Yes, Ramani may also send me tips, new tools and offers by email and SMS. Optional. I can unsubscribe at any time.</span></label>'+
-    '<span class="sm-pn">We use your details to send this result. <a id="sm-priv" target="_blank" rel="noopener">How Ramani uses your data</a></span>'+
-    '<span class="sm-err" id="sm-err" aria-live="polite"></span>'+
-    '<div class="sm-row"><a class="sm-wa" id="sm-wa" target="_blank" rel="noopener">Or share it yourself on WhatsApp ↗</a></div>'+
-    '<div class="sm-row"><button type="button" class="sm-x" id="sm-x">Close</button><button type="submit" class="sm-go" id="sm-go">Send</button></div>'+
-    '</form><div class="sm-ok" id="sm-ok" hidden></div></div>';
-  document.body.appendChild(back);
-  $("sm-priv").href=R.privacyUrl||"https://www.ramani.io/privacy-policy";
+  var ICON='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>';
 
-  var cur=null, ch="email", lastFocus=null;
+  var back=document.createElement("div"); back.className="sm-back"; back.hidden=true;
+  back.innerHTML='<div class="sm-modal" role="dialog" aria-modal="true" aria-labelledby="sm-t">'+
+    '<h2 id="sm-t"></h2><p id="sm-p"></p><span class="sm-code" id="sm-code" data-noi18n></span>'+
+    '<div class="sm-row"><button type="button" class="sm-x" id="sm-x"></button><a class="sm-go" id="sm-go" target="_blank" rel="noopener"></a></div>'+
+    '<button type="button" class="sm-x" id="sm-alt" hidden style="margin-top:10px;text-decoration:underline"></button></div>';
+  document.body.appendChild(back);
+
+  var ABC="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  function newCode(){
+    var s="R-", b=new Uint8Array(5);
+    try{ crypto.getRandomValues(b); }catch(e){ for(var i=0;i<5;i++) b[i]=Math.floor(Math.random()*256); }
+    for(var j=0;j<5;j++) s+=ABC.charAt(b[j]%ABC.length);
+    return s;
+  }
   function toolName(node){
     var v=node.closest("[id^='v-']"), name="";
     if(v){ var t=document.querySelector('.wtab[data-v="'+v.id.slice(2)+'"]'); if(t) name=t.textContent.trim(); }
     if(!name){ var h=document.querySelector("h1"); name=h?h.textContent.trim():document.title; }
-    return name.replace(/\s+/g," ");
+    return name.replace(/\s+/g," ").slice(0,80);
   }
   function summary(node){
-    var t=(node.innerText||node.textContent||"").replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n").trim();
-    if(t.length>1500) t=t.slice(0,1500)+"…";
-    return t;
+    // The text as shown (innerText keeps line breaks), without the labels of buttons inside the result.
+    var t=String(node.innerText||node.textContent||"");
+    node.querySelectorAll("button").forEach(function(x){ var l=String(x.innerText||x.textContent||"").trim(); if(l) t=t.split(l).join(""); });
+    t=t.replace(/[ \t]+/g," ").replace(/\n\s*\n+/g,"\n").trim();
+    return t.length>1500?t.slice(0,1500)+"…":t;
   }
-  function message(){
-    return "Your Ramani results: "+cur.tool+"\n\n"+cur.text+"\n\nOpen the tool again: "+cur.url+"\nEstimates only. Every Ramani facility is subject to assessment.";
-  }
-  function setCh(c){
-    ch=c; back.querySelectorAll(".sm-ch button").forEach(function(b){ b.setAttribute("aria-pressed",String(b.dataset.ch===c)); });
-    $("sm-el").hidden=c!=="email"; $("sm-pl").hidden=c==="email";
-    $("sm-go").textContent=c==="email"?"Email it to me":"Text it to me";
-  }
-  back.querySelectorAll(".sm-ch button").forEach(function(b){ b.addEventListener("click",function(){ setCh(b.dataset.ch); }); });
-
-  function open(node){
-    if(window.LEADGATE_API&&window.LEADGATE_API.locked()){ window.LEADGATE_API.open(); return; }
-    var L=getLead();
-    cur={tool:toolName(node),text:summary(node),url:location.href.split("#")[0]+(location.hash||""),view:(node.getAttribute("data-result")||"")};
-    $("sm-p").textContent="Get your "+cur.tool+" result by email or SMS.";
-    $("sm-email").value=L.email||""; $("sm-phone").value=L.phone||""; $("sm-mk").checked=!!L.marketing;
-    $("sm-prev").textContent=message();
-    $("sm-wa").href="https://wa.me/?text="+encodeURIComponent(message());
-    $("sm-err").textContent=""; $("sm-ok").hidden=true; $("sm-f").hidden=false;
-    setCh(L.email?"email":"sms");
-    lastFocus=document.activeElement; back.hidden=false; back.querySelector('.sm-ch button[aria-pressed=true]').focus();
-    if(window.rtrack) window.rtrack("export_opened",{tool:cur.tool,view:cur.view});
-  }
+  function waLink(text){ return "https://wa.me/"+WA+"?text="+encodeURIComponent(text); }
+  var lastFocus=null;
   function close(){ back.hidden=true; if(lastFocus&&lastFocus.focus) lastFocus.focus(); }
   $("sm-x").addEventListener("click",close);
   back.addEventListener("click",function(e){ if(e.target===back) close(); });
   document.addEventListener("keydown",function(e){ if(e.key==="Escape"&&!back.hidden) close(); });
-  $("sm-wa").addEventListener("click",function(){ if(window.rtrack) window.rtrack("export_sent",{channel:"whatsapp_share",tool:cur.tool,view:cur.view}); });
 
-  $("sm-f").addEventListener("submit",function(e){
-    e.preventDefault();
-    var email=$("sm-email").value.trim().toLowerCase(), phone=$("sm-phone").value.replace(/[\s()-]/g,""), mk=$("sm-mk").checked, err="";
-    if(ch==="email"&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) err="Enter a valid email address.";
-    if(ch!=="email"&&!/^\+?\d{9,15}$/.test(phone)) err="Enter your phone number, for example +255 712 345 678.";
-    $("sm-err").textContent=err; if(err) return;
-    var L=getLead(); if(email) L.email=email; if(phone) L.phone=phone; L.marketing=mk; L.at=L.at||new Date().toISOString(); setLead(L);
-    var data={channel:ch,tool:cur.tool,view:cur.view,summary:cur.text,url:cur.url,name:L.name||"",marketing_consent:mk};
-    if(ch==="email") data.email=email; else data.phone=phone;
+  // Saves the request with its code and opens WhatsApp. what: {kind:"result"|"download", tool, summary, view, item, title}
+  function go(what){
+    var L=what.contact||getLead(), code=newCode(), S=sw();
+    var label=what.kind==="download"?(what.title||what.tool):what.tool;
+    var text=S?("Habari Ramani, naomba "+(what.kind==="download"?label:"matokeo yangu ya "+label)+". Namba: "+code)
+              :("Hi Ramani, please send me "+(what.kind==="download"?"the "+label:"my "+label+" result")+". Code: "+code);
+    var data={channel:"whatsapp",code:code,kind:what.kind||"result",tool:what.tool||"",view:what.view||"",summary:what.summary||"",
+      item:what.item||"",title:what.title||"",url:location.href.split("#")[0],name:L.name||"",business:L.business||"",phone:L.phone||"",
+      marketing_consent:!!L.marketing,language:S?"sw":"en"};
     if(R.send) R.send("result_export",data);
-    if(window.rtrack) window.rtrack("export_sent",{channel:ch,tool:cur.tool,view:cur.view,marketing_consent:mk});
-    var to=ch==="email"?email:phone;
-    $("sm-f").hidden=true; $("sm-ok").hidden=false;
-    $("sm-ok").textContent="Done. Your "+cur.tool+" result is on its way to "+to+".";
-  });
+    if(window.rtrack) window.rtrack("export_sent",{channel:"whatsapp",tool:what.tool,view:what.view});
+    var url=waLink(text), w=null;
+    try{ w=window.open(url,"_blank","noopener"); }catch(e){}
+    $("sm-t").textContent=S?"Tuma ujumbe kwenye WhatsApp":"Press send in WhatsApp";
+    $("sm-p").textContent=S?"WhatsApp imefunguka na ujumbe wenye namba hii. Bonyeza tuma, na Ramani itakujibu na "+(what.kind==="download"?label:"matokeo yako")+" ndani ya sekunde chache."
+                           :"WhatsApp has opened with a message that carries this code. Press send and Ramani replies with "+(what.kind==="download"?"the "+label:"your result")+" in a few seconds.";
+    $("sm-code").textContent=code;
+    $("sm-go").innerHTML=ICON; $("sm-go").appendChild(document.createTextNode(S?"Fungua WhatsApp":"Open WhatsApp")); $("sm-go").href=url;
+    $("sm-x").textContent=S?"Funga":"Close";
+    var alt=$("sm-alt"); alt.hidden=typeof what.alt!=="function"; alt.onclick=null;
+    if(!alt.hidden){ alt.textContent=S?"Huna WhatsApp kwenye kifaa hiki? Pakua hapa":"No WhatsApp on this device? Download it here"; alt.onclick=function(){ close(); what.alt(); }; }
+    lastFocus=document.activeElement; back.hidden=false; $("sm-go").focus();
+    return code;
+  }
+  // Asks for name, company and WhatsApp number first when the visitor has not given them yet.
+  function ask(what){
+    var G=window.LEADGATE_API;
+    if(G&&G.locked()){ G.open(function(){ go(what); }); return; }
+    go(what);
+  }
+  R.getOnWhatsApp=ask;
 
   function add(){
     document.querySelectorAll("[data-result]").forEach(function(node){
       if(node.dataset.smDone) return; node.dataset.smDone="1";
-      var b=el("button","sm-btn","✉ Send me this"); b.type="button";
-      b.setAttribute("aria-label","Send me this result by email or SMS");
-      b.addEventListener("click",function(){ open(node); });
+      var b=el("button","sm-btn"); b.type="button"; b.innerHTML=ICON; b.appendChild(document.createTextNode(sw()?"Pata kwenye WhatsApp":"Get it on WhatsApp"));
+      b.setAttribute("aria-label",sw()?"Pata matokeo haya kwenye WhatsApp":"Get this result on WhatsApp");
+      b.addEventListener("click",function(){ ask({kind:"result",tool:toolName(node),summary:summary(node),view:node.getAttribute("data-result")||""}); });
       if(/^(TABLE|TBODY|THEAD|TR|UL|OL|PRE|SELECT|CANVAS|SVG|IMG|INPUT|TEXTAREA|P|SPAN)$/i.test(node.tagName)){ b.classList.add("sm-after"); node.insertAdjacentElement("afterend",b); }
       else node.appendChild(b);
     });
@@ -1695,8 +1690,7 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",add); else add();
   window.SENDME_REFRESH=add;
 })();
-</script>
-<style id="rn-css">
+</script><style id="rn-css">
 .rn{max-width:1120px;margin:8px auto 48px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));font-family:Galvji,"Inter",system-ui,sans-serif;color:var(--ink,#1E222E)}
 .rn-card{background:var(--surface,#fff);border:1px solid var(--line,#D9DDE7);border-radius:18px;padding:24px;display:grid;grid-template-columns:1fr 1.1fr;gap:22px;align-items:center}
 .rn-card h2{margin:6px 0 6px;font-size:24px;font-weight:800;letter-spacing:-.02em}
