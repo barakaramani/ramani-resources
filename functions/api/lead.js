@@ -14,6 +14,7 @@ import { turnstileOk } from "../../lib/turnstile.js";
 import { fromSubmission, applyFacts } from "../../lib/profile.js";
 import { otpOn, tokenFor } from "../../lib/verify.js";
 import { assignAndHandOff } from "../../lib/assign.js";
+import { toTracker } from "../../lib/tracker.js";
 const core = makeCore(KB);
 
 const ONCE = { tool_lead:1, newsletter:1, community_join:1, registration:1, trip_alerts:1, rate_alert:1,
@@ -157,12 +158,22 @@ export async function onRequestPost({ request, env, waitUntil }) {
     const sms = autoSms(env, core, { type, data: d, personId: person.id, duplicate, verified }).catch(() => {});
     if (waitUntil) waitUntil(sms); else await sms;
   }
+  let mq = null;
   if (!duplicate) {
     try {
       const m = core.mqlScore(await activity(env, person.id));
+      mq = m;
       await env.DB.prepare("UPDATE people SET mql_score = ?2, stage = CASE WHEN stage = 'lead' AND ?3 = 1 THEN 'MQL' ELSE stage END WHERE id = ?1").bind(person.id, m.score, m.mql ? 1 : 0).run();
       if (m.mql) await assignAndHandOff(env, person.id); // a new MQL gets a BDM straight away (BDMS setting) and, when SEMACALL_PUSH is on, goes into SemaCall under that BDM
     } catch {} // before schema_v2.sql is run there is no score column; the lead is still saved
+  }
+
+  // Copy the person to the MQL Tracker sheet: Prospects, and Leads when they are an MQL (lib/tracker.js).
+  // The company name comes with it, so the sheet knows the business even before they write on WhatsApp.
+  if (!third) {
+    const business = String(d.business || d.company || "").slice(0, 120);
+    const t = toTracker(env, { name, business, phone: ph, email: em, type, page, consent: d.marketing_consent === true, mql: !!(mq && mq.mql), score: mq ? mq.score : null }).catch(() => {});
+    if (waitUntil) waitUntil(t); else await t;
   }
 
   return json({ ok:true, duplicate, person_id: person.id, person_status: status });
