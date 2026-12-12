@@ -35,6 +35,14 @@ The Ramani resource site for Tanzanian importers, plus the backend that runs on 
 
 Every pull request gets its own preview link. Pages on `*.pages.dev` are marked noindex (in `functions/_middleware.js`), so they never compete with ramani.io in Google.
 
+## Leads and "Get it on WhatsApp"
+
+- **The lead form** on every tool asks for three things, all required: full name, company or business name, and WhatsApp number. Email is no longer asked, except on the partner bank pages (work email). It is asked once per browser.
+- **Every signup goes to the MQL Tracker sheet** (Prospects tab, source Ramani Tools) with the company name, through `lib/tracker.js` and the ramani-leads Worker.
+- **Results and downloads go to WhatsApp, not email.** "Get it on WhatsApp" saves the result with a short code (for example R-K7Q2M) and opens WhatsApp with a message to Ramani (+255 747 133 386) that carries the code. When the visitor presses send, the ramani-leads Worker looks the code up at `GET /api/wa/<code>` and replies on WhatsApp with the result, or with a link that saves the download. The chat becomes a lead on the sheet with platform Ramani Tools and touchpoint Lead magnet, and the normal screening and BDM assignment follow.
+- **Settings:** `TRACKER_URL` and `TRACKER_KEY` on this Pages project; the same key as `TOOLS_KEY` on the ramani-leads Worker. `/api/wa/<code>` only answers a request that carries that key. Codes last 14 days.
+- **Ghala's own AI agent must stay off** on Ramani's WhatsApp number, or visitors get two replies.
+
 ## How we work
 
 1. Baraka builds on a branch and opens a pull request that says what changed and how to test it.
