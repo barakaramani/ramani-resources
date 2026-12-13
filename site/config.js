@@ -363,6 +363,35 @@ RAMANI.turnstileSiteKey = "0x4AAAAAAGQRZBKSEnEewVKg";
   };
 })();
 
+// Partner referrals (the bank and clearing agent tools): the person referring is the one who filled in the partner gate on
+// the page, so their contact goes with the referral and the MQL Tracker credits the client to them as a partner.
+(function () {
+  if (!window.fetch || !window.JSON) return;
+  var inner = window.fetch;
+  function val(id) { var el = document.getElementById(id); return el && el.value ? String(el.value).trim() : ""; }
+  window.fetch = function (u, o) {
+    try {
+      var url = typeof u === "string" ? u : (u && u.url) || "";
+      var path = url.indexOf(location.origin) === 0 ? url.slice(location.origin.length) : url;
+      if (window.RAMANI && path === RAMANI.endpoint && o && String(o.method || "").toUpperCase() === "POST" && typeof o.body === "string") {
+        var b = JSON.parse(o.body);
+        if (b && /^(bank|agent)_referral$/.test(b.type || "") && b.data && typeof b.data === "object" && !b.data.referrer) {
+          var me = {}; try { me = (RAMANI.people && RAMANI.people.me && RAMANI.people.me()) || {}; } catch (e) {}
+          var inst = val("g-inst"); if (inst === "__other") inst = val("g-other");
+          var r = { name: val("g-name") || me.name || "", phone: val("g-phone") || me.phone || "", email: val("g-email") || me.email || "",
+            company: inst || val("g-co") || me.business || "", role: val("g-role") };
+          if (r.phone || r.email) {
+            b.data.referrer = r;
+            var t = JSON.stringify(b);
+            if (t.length < 18000) { var o2 = {}; for (var k in o) o2[k] = o[k]; o2.body = t; return inner.call(window, u, o2); }
+          }
+        }
+      }
+    } catch (x) {}
+    return inner.apply(window, arguments);
+  };
+})();
+
 // Google Analytics (GA4, the same property as www.ramani.io). It follows the cookie banner: until a visitor taps
 // Accept, Google only gets cookieless pings (Consent Mode). Two events for reports and for Google Ads to learn from:
 // generate_lead (sign_up for the newsletter) when a form reaches /api/lead, and whatsapp_click when someone taps a
