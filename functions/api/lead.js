@@ -21,7 +21,7 @@ const ONCE = { tool_lead:1, newsletter:1, community_join:1, registration:1, trip
   freedays_alert:1, partner_review:1, dataroom_request:1, download:"item", download_notify:"item",
   academy_certificate:"item", academy_enroll:"item", importer_survey:1, report_notify:1, meetup_rsvp:"item", meetup_interest:"item" };
 const THIRD = { agent_referral:["client_phone"], bank_referral:["phone"] };
-const ALLOWED = new Set([...Object.keys(ONCE), ...Object.keys(THIRD), "quote_request", "request", "readiness_score", "finance_interest", "import_plan", "invoice_generator", "webinar_topic", "callback_request", "uliza_question", "repay_reminder", "demurrage_alert", "season_alert", "result_export", "profile_answer"]);
+const ALLOWED = new Set([...Object.keys(ONCE), ...Object.keys(THIRD), "quote_request", "request", "readiness_score", "finance_interest", "import_plan", "invoice_generator", "webinar_topic", "callback_request", "proforma_request", "uliza_question", "repay_reminder", "demurrage_alert", "season_alert", "result_export", "profile_answer"]);
 
 function phone(p){
   p = String(p || "").replace(/[^\d+]/g, ""); if (p[0] === "+") p = p.slice(1); if (p.startsWith("00")) p = p.slice(2);
@@ -91,8 +91,45 @@ export function referralFromForm(type, d, ph) {
   };
 }
 
+// High intent forms: a finance quote (importer tools) or a proforma for Ramani to pay (pay your supplier).
+// These go straight onto Leads with what they asked for, their answers and a follow up date before they must pay.
+// A finance enquiry, a call back request or a readiness score of 60 or more is also hot. Under 6 months of trading never is.
+const TRADING = { "Less than 6 months": "Under 6 months", "More than 3 years": "Over 3 years" };
+export function leadIntent(type, d, today = new Date()) {
+  const s = (v, n = 60) => String(v == null ? "" : v).slice(0, n).trim();
+  const trading = TRADING[s(d.trading)] || s(d.trading);
+  const young = trading === "Under 6 months";
+  if (type === "quote_request" || type === "proforma_request") {
+    const quote = type === "quote_request";
+    const when = s(quote ? d.needed_by : d.pay_by, 10), date = /^\d{4}-\d{2}-\d{2}$/.test(when) ? when : "";
+    const days = date ? Math.round((Date.parse(date) - today.getTime()) / 864e5) : null;
+    const nextOrder = days == null ? "" : days <= 31 ? "This month" : days <= 92 ? "In 1 to 3 months" : "Later";
+    const n = Number(quote ? d.order_value_tzs : d.amount);
+    const cur = quote ? "TZS" : (s(d.currency, 3).toUpperCase() || "USD");
+    const orderValue = Number.isFinite(n) && n > 0 ? cur + " " + Math.round(n).toLocaleString("en-GB") : "";
+    const answers = { product: s(d.goods), countries: s(d.supplier_country), trading, orderValue, nextOrder,
+      financing: s(quote ? d.need : "Pay my supplier"), tin: s(d.tin, 10) };
+    const ref = s(d.reference, 12);
+    const summary = [(quote ? "Finance quote" : "Proforma") + (ref ? " " + ref : "") + (quote ? "" : " for Ramani to pay"),
+      answers.financing && quote ? answers.financing : "", answers.product, answers.countries && "from " + answers.countries, orderValue,
+      date && (quote ? "needed by " : "pay by ") + date, trading && "trading " + trading.toLowerCase(),
+      quote && d.documents_ready ? "documents " + s(d.documents_ready, 40).toLowerCase() : ""].filter(Boolean).join(", ");
+    return { hot: !young, mql: !young, summary: summary.slice(0, 500), answers, campaign: "finance", followUp: date };
+  }
+  if (type === "finance_interest" || type === "callback_request") return young ? {} : { hot: true };
+  if (type === "readiness_score") return Number(d.score) >= 60 && !young ? { hot: true, summary: "Readiness score " + Number(d.score) + (d.band ? " (" + s(d.band, 30) + ")" : "") } : {};
+  return {};
+}
+
+// The campaign code of the post or ad that brought the visitor (a utm_campaign such as C031, kept by site/config.js),
+// so the MQL Tracker credits that post with the lead
+export function postCode(d) {
+  const c = String((d && d.ad_source && d.ad_source.campaign) || "").trim();
+  return /^C\d{3,}$/i.test(c) ? c.toUpperCase() : "";
+}
+
 function trackerBase(type, d) {
-  if (type !== "community_join" && type !== "meetup_rsvp") return {};
+  if (type !== "community_join" && type !== "meetup_rsvp") return leadIntent(type, d);
   const s = d.signals && typeof d.signals === "object" ? d.signals : {};
   const str = (v) => String(v == null ? "" : v).slice(0, 60);
   const answers = { product: str(s.product || d.product), countries: str(s.countries), nextOrder: str(s.nextOrder), pays: str(s.pays), tin: str(s.tin), based: str(s.based || d.region) };
@@ -251,7 +288,8 @@ export async function onRequestPost({ request, env, waitUntil }) {
     if (waitUntil) waitUntil(t); else await t;
   } else if (!third) {
     const business = String(d.business || d.company || "").slice(0, 120);
-    const t = toTracker(env, { name, business, phone: ph, email: em, type, page, consent: d.marketing_consent === true, mql: !!(mq && mq.mql), score: mq ? mq.score : null, ...trackerExtra(type, d) }).catch(() => {});
+    const extra = trackerExtra(type, d);
+    const t = toTracker(env, { name, business, phone: ph, email: em, type, page, consent: d.marketing_consent === true, score: mq ? mq.score : null, ...extra, code: postCode(d), mql: !!(mq && mq.mql) || extra.mql === true }).catch(() => {});
     if (waitUntil) waitUntil(t); else await t;
   }
 

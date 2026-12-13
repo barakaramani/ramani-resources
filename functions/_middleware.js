@@ -9,6 +9,34 @@
 import { liveRates, liveScript } from "../lib/fx.js";
 import { ruleFor, overLimit } from "../lib/ratelimit.js";
 
+// Pages taken off the site, and duplicate pages merged into one: old links keep working and send people (and search engines) on.
+// Weak fits for Ramani's customers: four wholesaler admin tools and business trips to countries our importers rarely buy from.
+const MOVED = {
+  "/wholesale-price-list": "/wholesalers",
+  "/shop-order-link": "/wholesalers",
+  "/upcountry-delivery-cost": "/wholesalers",
+  "/fast-slow-moving-stock": "/wholesalers",
+  "/business-trip-to-belgium": "/trip-planner",
+  "/business-trip-to-brazil": "/trip-planner",
+  "/business-trip-to-france": "/trip-planner",
+  "/business-trip-to-germany": "/trip-planner",
+  "/business-trip-to-italy": "/trip-planner",
+  "/business-trip-to-netherlands": "/trip-planner",
+  "/business-trip-to-spain": "/trip-planner",
+  "/business-trip-to-uk": "/trip-planner",
+  "/business-trip-to-usa": "/trip-planner",
+  "/business-trip-to-burundi": "/trip-planner",
+  "/business-trip-to-dr-congo": "/trip-planner",
+  "/business-trip-to-malawi": "/trip-planner",
+  "/business-trip-to-mozambique": "/trip-planner",
+  "/business-trip-to-rwanda": "/trip-planner",
+  "/business-trip-to-uganda": "/trip-planner",
+  "/business-trip-to-zambia": "/trip-planner",
+  "/business-trip-planner": "/trip-planner",
+  "/payment-calculator": "/usd-payment-calculator",
+  "/biashara": "/community",
+};
+
 // Content Security Policy. Inline scripts and styles are allowed because the pages are built with them;
 // everything else is limited to this site plus the few services the pages really use:
 // Google Fonts, Cloudflare Turnstile, PostHog analytics (only loads after cookie consent), Google Analytics
@@ -50,6 +78,8 @@ function secure(res, url) {
 
 export async function onRequest({ request, next, env }) {
   const url = new URL(request.url);
+  const moved = (request.method === "GET" || request.method === "HEAD") && MOVED[url.pathname.replace(/\.html$/, "").replace(/\/+$/, "")];
+  if (moved) return secure(new Response(null, { status: 301, headers: { location: moved + url.search + url.hash } }), url);
 
   const rule = ruleFor(request.method, url.pathname);
   if (rule) {

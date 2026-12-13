@@ -392,14 +392,38 @@ RAMANI.turnstileSiteKey = "0x4AAAAAAGQRZBKSEnEewVKg";
   };
 })();
 
+// WhatsApp links say where they came from: the page, and the campaign code of the post or ad that brought the visitor
+// (a utm_campaign such as C031, kept by the ads block below), go at the end of the message. The MQL Tracker then credits
+// that page and that post with the lead. Partner links, referral links and "Get it on WhatsApp" codes are left as they are.
+(function () {
+  var page = (location.pathname.split("/").pop() || "index").replace(/\.html$/, "").slice(0, 80) || "index";
+  function postCode() {
+    try { var v = JSON.parse(localStorage.getItem("ramani_src") || "null"), c = v && Date.now() - v.at < 30 * 864e5 ? String(v.campaign || "") : ""; return /^C\d{3,}$/i.test(c) ? c.toUpperCase() : ""; }
+    catch (e) { return ""; }
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[href]") : null;
+    if (!a) return;
+    var m = (a.getAttribute("href") || "").match(/^(https?:\/\/(?:wa\.me|api\.whatsapp\.com)\/[^?#]*)(\?[^#]*)?/i);
+    if (!m) return;
+    try {
+      var q = new URLSearchParams((m[2] || "").slice(1)), t = q.get("text") || "";
+      if (/\(page:/i.test(t) || /\bref\W{0,3}PT\d+/i.test(t) || /\bR-[A-Z0-9]{4,}\b/.test(t) || /partner with Ramani/i.test(t)) return;
+      var c = /\bcode\W{0,3}C\d{3,}\b/i.test(t) ? "" : postCode();
+      q.set("text", (t || "Hi Ramani") + "\n\n(page: " + page + (c ? ", code " + c : "") + ")");
+      a.setAttribute("href", m[1] + "?" + q.toString().replace(/\+/g, "%20"));
+    } catch (x) {}
+  }, true);
+})();
+
 // Google Analytics (GA4, the same property as www.ramani.io). It follows the cookie banner: until a visitor taps
 // Accept, Google only gets cookieless pings (Consent Mode). Two events for reports and for Google Ads to learn from:
 // generate_lead (sign_up for the newsletter) when a form reaches /api/lead, and whatsapp_click when someone taps a
 // WhatsApp link, with the campaign code if the link has one. Names, numbers and messages are never sent.
-// Admin pages are left out.
+// Admin pages and the internal sales desk are left out.
 (function () {
   var ID = "G-NSDYTDPTFS", w = window;
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^\/admin(\/|$)/.test(location.pathname)) return;
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^\/(admin(\/|$)|sales-desk)/.test(location.pathname)) return;
   function consented() { try { return localStorage.getItem("ramani_cookie") === "yes"; } catch (e) { return false; } }
   w.dataLayer = w.dataLayer || [];
   function gtag() { w.dataLayer.push(arguments); }
