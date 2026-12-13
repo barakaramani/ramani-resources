@@ -34,7 +34,25 @@ function email(e){ e = String(e || "").trim().toLowerCase(); return /^[^@\s]+@[^
 // refused before it reaches the database. The whole request is also capped at 20 KB.
 // The community waitlist and meetup booking carry one tap answers. They reach the MQL Tracker as notes and fill the
 // intake answers. Hot: importing now, next order within 3 months and an order of TZS 10M or more; hot people go onto Leads.
+// A visitor who came from a Facebook or Instagram ad (site/config.js keeps the utm tags): the sheet shows the ad as where they came from.
+// An ad link: utm_source fb, ig, facebook, instagram or meta, with utm_medium paid (or cpc, ad, ads, paid_social) or a campaign name.
+export function adSource(d) {
+  const a = d && d.ad_source && typeof d.ad_source === "object" ? d.ad_source : null;
+  if (!a) return null;
+  const s = String(a.source || "").toLowerCase(), m = String(a.medium || "").toLowerCase(), c = String(a.campaign || "").slice(0, 80);
+  const ig = /^(ig|instagram)$/.test(s), fb = /^(fb|facebook|meta|an|msg)$/.test(s);
+  if (!ig && !fb) return null;
+  if (!/^(paid|cpc|ad|ads|paid_?social|paidsocial)$/.test(m) && !c) return null;
+  return { platform: ig ? "Instagram ad" : "Facebook ad", touch: "Website", note: "Ad" + (c ? " campaign " + c : "") + (a.page ? " to " + String(a.page).slice(0, 60) : "") };
+}
+
 export function trackerExtra(type, d) {
+  const base = trackerBase(type, d), ad = adSource(d);
+  if (!ad) return base;
+  return { ...base, platform: ad.platform, touch: base.touch || ad.touch, notes: [ad.note, base.notes].filter(Boolean).join("; ").slice(0, 400) };
+}
+
+function trackerBase(type, d) {
   if (type !== "community_join" && type !== "meetup_rsvp") return {};
   const s = d.signals && typeof d.signals === "object" ? d.signals : {};
   const str = (v) => String(v == null ? "" : v).slice(0, 60);
