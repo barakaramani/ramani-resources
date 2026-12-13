@@ -362,3 +362,51 @@ RAMANI.turnstileSiteKey = "0x4AAAAAAGQRZBKSEnEewVKg";
     return inner.apply(window, arguments);
   };
 })();
+
+// Google Analytics (GA4, the same property as www.ramani.io). It follows the cookie banner: until a visitor taps
+// Accept, Google only gets cookieless pings (Consent Mode). Two events for reports and for Google Ads to learn from:
+// generate_lead (sign_up for the newsletter) when a form reaches /api/lead, and whatsapp_click when someone taps a
+// WhatsApp link, with the campaign code if the link has one. Names, numbers and messages are never sent.
+// Admin pages are left out.
+(function () {
+  var ID = "G-NSDYTDPTFS", w = window;
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^\/admin(\/|$)/.test(location.pathname)) return;
+  function consented() { try { return localStorage.getItem("ramani_cookie") === "yes"; } catch (e) { return false; } }
+  w.dataLayer = w.dataLayer || [];
+  function gtag() { w.dataLayer.push(arguments); }
+  w.gtag = w.gtag || gtag;
+  gtag("consent", "default", { analytics_storage: consented() ? "granted" : "denied", ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied" });
+  gtag("js", new Date());
+  gtag("config", ID);
+  var sc = document.createElement("script"); sc.async = true; sc.src = "https://www.googletagmanager.com/gtag/js?id=" + ID;
+  (document.head || document.documentElement).appendChild(sc);
+  var page = (location.pathname.split("/").pop() || "index").replace(/\.html$/, "").slice(0, 80) || "index";
+  document.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    if (t.closest("#ck-y")) { gtag("consent", "update", { analytics_storage: "granted" }); return; }
+    var a = t.closest("a[href]");
+    if (!a) return;
+    var h = a.getAttribute("href") || "";
+    if (!/^(https?:)?\/\/(wa\.me|api\.whatsapp\.com)\/|^whatsapp:/i.test(h)) return;
+    var c = ""; try { c = (decodeURIComponent(h).match(/\bcode\W{0,3}(C\d{3,})\b/i) || [])[1] || ""; } catch (x) {}
+    gtag("event", "whatsapp_click", { page_name: page, campaign_code: c.toUpperCase(), transport_type: "beacon" });
+  }, true);
+  if (!w.fetch) return;
+  var inner = w.fetch;
+  w.fetch = function (u, o) {
+    var p = inner.apply(w, arguments);
+    try {
+      var url = typeof u === "string" ? u : (u && u.url) || "";
+      var path = url.indexOf(location.origin) === 0 ? url.slice(location.origin.length) : url;
+      if (w.RAMANI && path === w.RAMANI.endpoint && o && String(o.method || "").toUpperCase() === "POST" && typeof o.body === "string") {
+        var type = ""; try { type = String(JSON.parse(o.body).type || ""); } catch (x) {}
+        if (!/^(semacall_|call_logged|profile_answer)/.test(type)) {
+          var ev = /^newsletter/.test(type) ? "sign_up" : "generate_lead";
+          p.then(function (r) { if (r && r.ok) gtag("event", ev, { form_type: type.slice(0, 40), page_name: page }); }, function () {});
+        }
+      }
+    } catch (x) {}
+    return p;
+  };
+})();
