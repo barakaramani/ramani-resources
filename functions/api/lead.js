@@ -54,6 +54,43 @@ export function trackerExtra(type, d) {
   return { ...base, platform: ad.platform, touch: base.touch || ad.touch, notes: [ad.note, base.notes].filter(Boolean).join("; ").slice(0, 400) };
 }
 
+// Partner tools (the bank and lender tools, the clearing agent tools): whoever signs up there is a possible partner for
+// Iain, not an importer, so they go to the Partners tab. The bank gate sends inst (or institution); the clearing agent gate sends co and lic.
+// Asking for something (a check of their institution, the data room) means they want to talk, so Iain is alerted (hot).
+export function partnerFromForm(type, d, name, ph, em) {
+  const bankGate = type === "partner_review" || type === "dataroom_request" || (type === "registration" && !!(d.inst || d.institution));
+  const agentGate = type === "registration" && !bankGate && !!(d.co || d.lic);
+  if (!bankGate && !agentGate) return null;
+  const s = (v, n = 120) => String(v == null ? "" : v).slice(0, n);
+  const role = s(d.role, 80);
+  const what = type === "partner_review" ? "Asked Ramani to check their institution on the bank tools"
+    : type === "dataroom_request" ? "Asked for the Ramani data room on the bank tools"
+    : bankGate ? "Registered on the bank and lender tools" : "Registered on the clearing agent tools" + (d.lic ? ", licence " + s(d.lic, 40) : "");
+  const agentTypes = ["Clearing agent", "Freight forwarder", "Clearing and forwarding"];
+  return {
+    kind: "partner", name: s(name), phone: ph || "", email: em || "", what, hot: type !== "registration",
+    company: s(bankGate ? (d.inst === "__other" ? d.other : d.inst || d.institution) : d.co),
+    type: bankGate ? (/investor|dfi/i.test(role) ? "Other" : "Bank officer") : (agentTypes.includes(role) ? role : "Clearing agent"),
+    role, where: s(bankGate ? d.country : d.loc, 80),
+  };
+}
+
+// A client referred on the partner tools: a lead for the MQL Tracker, credited to the partner who referred them.
+// site/config.js adds the referrer's own contact (from the partner gate on the page) as data.referrer.
+export function referralFromForm(type, d, ph) {
+  if (type !== "bank_referral" && type !== "agent_referral") return null;
+  const s = (v, n = 120) => String(v == null ? "" : v).slice(0, n);
+  const r = d.referrer && typeof d.referrer === "object" ? d.referrer : {};
+  const bank = type === "bank_referral";
+  const amount = bank ? (d.amount_usd ? "USD " + s(d.amount_usd, 20) : "") : (d.amount_tzs ? "TZS " + s(d.amount_tzs, 20) : "");
+  return {
+    kind: "referral", client: s(bank ? d.contact || d.customer : d.client), business: s(bank ? d.customer : ""), phone: ph || "",
+    need: s(d.need, 80), amount, sector: s(d.sector, 60), consent: d.customer_consent === true || d.client_consent === true,
+    by: { name: s(r.name || d.referred_by || String(d.agent || "").split("·")[0].trim()), company: s(r.company), role: s(r.role, 80),
+      phone: phone(r.phone) || "", email: email(r.email) || "", type: bank ? "Bank officer" : "Clearing agent" },
+  };
+}
+
 function trackerBase(type, d) {
   if (type !== "community_join" && type !== "meetup_rsvp") return {};
   const s = d.signals && typeof d.signals === "object" ? d.signals : {};
@@ -207,7 +244,12 @@ export async function onRequestPost({ request, env, waitUntil }) {
 
   // Copy the person to the MQL Tracker sheet: Prospects, and Leads when they are an MQL (lib/tracker.js).
   // The company name comes with it, so the sheet knows the business even before they write on WhatsApp.
-  if (!third) {
+  // Partner tools sign ups go to the Partners tab instead, and referred clients to Leads, credited to the partner.
+  const partner = third ? referralFromForm(type, d, ph) : partnerFromForm(type, d, name, ph, em);
+  if (partner) {
+    const t = toTracker(env, { ...partner, page }).catch(() => {});
+    if (waitUntil) waitUntil(t); else await t;
+  } else if (!third) {
     const business = String(d.business || d.company || "").slice(0, 120);
     const t = toTracker(env, { name, business, phone: ph, email: em, type, page, consent: d.marketing_consent === true, mql: !!(mq && mq.mql), score: mq ? mq.score : null, ...trackerExtra(type, d) }).catch(() => {});
     if (waitUntil) waitUntil(t); else await t;
