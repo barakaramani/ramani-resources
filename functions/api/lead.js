@@ -12,7 +12,9 @@ import { autoEmail, sendToPerson } from "../../lib/email.js";
 import { autoSms } from "../../lib/autosms.js";
 import { turnstileOk } from "../../lib/turnstile.js";
 import { fromSubmission, applyFacts } from "../../lib/profile.js";
+import { otpOn, tokenFor } from "../../lib/verify.js";
 import { assignAndHandOff } from "../../lib/assign.js";
+import { toTracker } from "../../lib/tracker.js";
 const core = makeCore(KB);
 
 const ONCE = { tool_lead:1, newsletter:1, community_join:1, registration:1, trip_alerts:1, rate_alert:1,
@@ -30,6 +32,43 @@ function email(e){ e = String(e || "").trim().toLowerCase(); return /^[^@\s]+@[^
 // Request validation: form data must look like something a real form sends: an object of short values, with
 // small lists or nested objects allowed (utm tags, a list of containers). Anything bigger, deeper or stranger is
 // refused before it reaches the database. The whole request is also capped at 20 KB.
+// The community waitlist and meetup booking carry one tap answers. They reach the MQL Tracker as notes and fill the
+// intake answers. Hot: importing now, next order within 3 months and an order of TZS 10M or more; hot people go onto Leads.
+// A visitor who came from a Facebook or Instagram ad (site/config.js keeps the utm tags): the sheet shows the ad as where they came from.
+// An ad link: utm_source fb, ig, facebook, instagram or meta, with utm_medium paid (or cpc, ad, ads, paid_social) or a campaign name.
+export function adSource(d) {
+  const a = d && d.ad_source && typeof d.ad_source === "object" ? d.ad_source : null;
+  if (!a) return null;
+  const s = String(a.source || "").toLowerCase(), m = String(a.medium || "").toLowerCase(), c = String(a.campaign || "").slice(0, 80);
+  const ig = /^(ig|instagram)$/.test(s), fb = /^(fb|facebook|meta|an|msg)$/.test(s);
+  // Google Ads: auto tagging adds gclid (or gbraid, wbraid) to the link, so no utm is needed
+  const gg = a.g === true || /^(google|adwords|gads)$/.test(s);
+  if (!ig && !fb && !gg) return null;
+  if (a.g !== true && !/^(paid|cpc|ppc|ad|ads|paid_?social|paidsocial|paid_?search)$/.test(m) && !c) return null;
+  return { platform: gg ? "Google ad" : ig ? "Instagram ad" : "Facebook ad", touch: "Website", note: "Ad" + (c ? " campaign " + c : "") + (a.page ? " to " + String(a.page).slice(0, 60) : "") };
+}
+
+export function trackerExtra(type, d) {
+  const base = trackerBase(type, d), ad = adSource(d);
+  if (!ad) return base;
+  return { ...base, platform: ad.platform, touch: base.touch || ad.touch, notes: [ad.note, base.notes].filter(Boolean).join("; ").slice(0, 400) };
+}
+
+function trackerBase(type, d) {
+  if (type !== "community_join" && type !== "meetup_rsvp") return {};
+  const s = d.signals && typeof d.signals === "object" ? d.signals : {};
+  const str = (v) => String(v == null ? "" : v).slice(0, 60);
+  const answers = { product: str(s.product || d.product), countries: str(s.countries), nextOrder: str(s.nextOrder), pays: str(s.pays), tin: str(s.tin), based: str(s.based || d.region) };
+  const size = str(s.size);
+  const importing = !!answers.countries && answers.countries !== "Not yet importing" && answers.product !== "Not yet";
+  const soon = answers.nextOrder === "This month" || answers.nextOrder === "In 1 to 3 months";
+  const big = !!size && size !== "Under TZS 10M";
+  const parts = Object.entries({ ...answers, size }).filter(([, v]) => v).map(([k, v]) => k + ": " + v);
+  const community = type === "community_join";
+  return { platform: community ? "Ramani community" : "Meetup", touch: community ? "Waitlist" : "Meetup booking",
+    notes: [community ? "Waitlist" : "Meetup seat", ...parts].join("; ").slice(0, 400), answers, hot: importing && soon && big };
+}
+
 function badData(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return "data_not_object";
   let nodes = 0;
@@ -83,6 +122,10 @@ export async function onRequestPost({ request, env, waitUntil }) {
   if (!em && !ph) return json({ ok:false, error:"no_contact" }, 400);
   const name = String((third ? (d.client || d.customer) : d.name) || "").slice(0, 120) || null;
   const now = new Date().toISOString(), page = String(body.page || "").slice(0, 120);
+  // Phone codes (lib/verify.js). While PHONE_OTP is on, a number counts as the visitor's own only with a valid token for it
+  // ("vt", from /api/verify/check). An unproven number is still saved as a lead, but gets no SMS, no SMS consent, and its
+  // answers only fill empty profile fields. While PHONE_OTP is off every number counts as proven, as before.
+  const otp = otpOn(env), verified = !otp || (!!ph && !third && (await tokenFor(env, body.vt, ph)));
 
   // 1. Find the person by email and by phone. If the email and the phone belong to two
   //    records (someone first gave only a phone, later only an email), merge them into one.
@@ -128,7 +171,9 @@ export async function onRequestPost({ request, env, waitUntil }) {
     await env.DB.prepare("UPDATE people SET email_consent = CASE WHEN ?2 = 1 AND email IS NOT NULL THEN 1 ELSE email_consent END, lang = COALESCE(?3, lang), region = COALESCE(?4, region) WHERE id = ?1")
       .bind(person.id, d.marketing_consent === true && !third ? 1 : 0, lang, region).run();
     // Marketing SMS consent (schema_v9.sql): a ticked box on a form that took their phone number.
-    if (d.marketing_consent === true && !third && ph) await env.DB.prepare("UPDATE people SET sms_consent = 1 WHERE id = ?1 AND opt_out = 0").bind(person.id).run().catch(() => {});
+    // With phone codes on, only a proven number; an unproven one gets consent later if the visitor proves it (functions/api/verify/check.js).
+    if (d.marketing_consent === true && !third && ph && verified) await env.DB.prepare("UPDATE people SET sms_consent = 1 WHERE id = ?1 AND opt_out = 0").bind(person.id).run().catch(() => {});
+    if (otp && verified && ph) await env.DB.prepare("UPDATE people SET phone_verified_at = COALESCE(phone_verified_at, ?2) WHERE id = ?1").bind(person.id, now).run().catch(() => {});
     const mail = !duplicate && !third && autoEmail(env, type, d, lang || "en");
     if (mail) {
       const send = (async () => {
@@ -142,19 +187,30 @@ export async function onRequestPost({ request, env, waitUntil }) {
   } catch {}
   // The importer profile (schema_v9.sql): read what this action tells us (tool inputs, form answers) into the ten profile fields.
   // Referrals describe someone else's client, so they are skipped.
-  if (!third) { try { await applyFacts(env, person.id, fromSubmission(type, d), now); } catch {} }
+  // Unproven contact details only fill gaps, so typing someone else's number cannot rewrite what we know about them.
+  if (!third) { try { await applyFacts(env, person.id, fromSubmission(type, d), now, { fillOnly: !verified }); } catch {} }
 
   // Confirmation SMS by Ghala for the actions we promise by SMS (alerts, reminders, estimates, call backs). See lib/autosms.js.
   if (!third) {
-    const sms = autoSms(env, core, { type, data: d, personId: person.id, duplicate }).catch(() => {});
+    const sms = autoSms(env, core, { type, data: d, personId: person.id, duplicate, verified }).catch(() => {});
     if (waitUntil) waitUntil(sms); else await sms;
   }
+  let mq = null;
   if (!duplicate) {
     try {
       const m = core.mqlScore(await activity(env, person.id));
+      mq = m;
       await env.DB.prepare("UPDATE people SET mql_score = ?2, stage = CASE WHEN stage = 'lead' AND ?3 = 1 THEN 'MQL' ELSE stage END WHERE id = ?1").bind(person.id, m.score, m.mql ? 1 : 0).run();
       if (m.mql) await assignAndHandOff(env, person.id); // a new MQL gets a BDM straight away (BDMS setting) and, when SEMACALL_PUSH is on, goes into SemaCall under that BDM
     } catch {} // before schema_v2.sql is run there is no score column; the lead is still saved
+  }
+
+  // Copy the person to the MQL Tracker sheet: Prospects, and Leads when they are an MQL (lib/tracker.js).
+  // The company name comes with it, so the sheet knows the business even before they write on WhatsApp.
+  if (!third) {
+    const business = String(d.business || d.company || "").slice(0, 120);
+    const t = toTracker(env, { name, business, phone: ph, email: em, type, page, consent: d.marketing_consent === true, mql: !!(mq && mq.mql), score: mq ? mq.score : null, ...trackerExtra(type, d) }).catch(() => {});
+    if (waitUntil) waitUntil(t); else await t;
   }
 
   return json({ ok:true, duplicate, person_id: person.id, person_status: status });

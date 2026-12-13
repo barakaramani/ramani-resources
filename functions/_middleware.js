@@ -11,14 +11,15 @@ import { ruleFor, overLimit } from "../lib/ratelimit.js";
 
 // Content Security Policy. Inline scripts and styles are allowed because the pages are built with them;
 // everything else is limited to this site plus the few services the pages really use:
-// Google Fonts, Cloudflare Turnstile, PostHog analytics (only loads after cookie consent) and YouTube embeds.
+// Google Fonts, Cloudflare Turnstile, PostHog analytics (only loads after cookie consent), Google Analytics
+// (cookieless until cookie consent, see site/config.js) and YouTube embeds.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://eu-assets.i.posthog.com https://us-assets.i.posthog.com",
+  "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://eu-assets.i.posthog.com https://us-assets.i.posthog.com https://www.googletagmanager.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://challenges.cloudflare.com https://*.posthog.com",
+  "connect-src 'self' https://challenges.cloudflare.com https://*.posthog.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
   "frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com https://www.youtube.com",
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
