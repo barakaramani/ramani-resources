@@ -41,9 +41,11 @@ export function adSource(d) {
   if (!a) return null;
   const s = String(a.source || "").toLowerCase(), m = String(a.medium || "").toLowerCase(), c = String(a.campaign || "").slice(0, 80);
   const ig = /^(ig|instagram)$/.test(s), fb = /^(fb|facebook|meta|an|msg)$/.test(s);
-  if (!ig && !fb) return null;
-  if (!/^(paid|cpc|ad|ads|paid_?social|paidsocial)$/.test(m) && !c) return null;
-  return { platform: ig ? "Instagram ad" : "Facebook ad", touch: "Website", note: "Ad" + (c ? " campaign " + c : "") + (a.page ? " to " + String(a.page).slice(0, 60) : "") };
+  // Google Ads: auto tagging adds gclid (or gbraid, wbraid) to the link, so no utm is needed
+  const gg = a.g === true || /^(google|adwords|gads)$/.test(s);
+  if (!ig && !fb && !gg) return null;
+  if (a.g !== true && !/^(paid|cpc|ppc|ad|ads|paid_?social|paidsocial|paid_?search)$/.test(m) && !c) return null;
+  return { platform: gg ? "Google ad" : ig ? "Instagram ad" : "Facebook ad", touch: "Website", note: "Ad" + (c ? " campaign " + c : "") + (a.page ? " to " + String(a.page).slice(0, 60) : "") };
 }
 
 export function trackerExtra(type, d) {
