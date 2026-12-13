@@ -121,6 +121,13 @@ export function leadIntent(type, d, today = new Date()) {
   return {};
 }
 
+// The campaign code of the post or ad that brought the visitor (a utm_campaign such as C031, kept by site/config.js),
+// so the MQL Tracker credits that post with the lead
+export function postCode(d) {
+  const c = String((d && d.ad_source && d.ad_source.campaign) || "").trim();
+  return /^C\d{3,}$/i.test(c) ? c.toUpperCase() : "";
+}
+
 function trackerBase(type, d) {
   if (type !== "community_join" && type !== "meetup_rsvp") return leadIntent(type, d);
   const s = d.signals && typeof d.signals === "object" ? d.signals : {};
@@ -282,7 +289,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   } else if (!third) {
     const business = String(d.business || d.company || "").slice(0, 120);
     const extra = trackerExtra(type, d);
-    const t = toTracker(env, { name, business, phone: ph, email: em, type, page, consent: d.marketing_consent === true, score: mq ? mq.score : null, ...extra, mql: !!(mq && mq.mql) || extra.mql === true }).catch(() => {});
+    const t = toTracker(env, { name, business, phone: ph, email: em, type, page, consent: d.marketing_consent === true, score: mq ? mq.score : null, ...extra, code: postCode(d), mql: !!(mq && mq.mql) || extra.mql === true }).catch(() => {});
     if (waitUntil) waitUntil(t); else await t;
   }
 
