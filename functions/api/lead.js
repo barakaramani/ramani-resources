@@ -32,6 +32,23 @@ function email(e){ e = String(e || "").trim().toLowerCase(); return /^[^@\s]+@[^
 // Request validation: form data must look like something a real form sends: an object of short values, with
 // small lists or nested objects allowed (utm tags, a list of containers). Anything bigger, deeper or stranger is
 // refused before it reaches the database. The whole request is also capped at 20 KB.
+// The community waitlist and meetup booking carry one tap answers. They reach the MQL Tracker as notes and fill the
+// intake answers. Hot: importing now, next order within 3 months and an order of TZS 10M or more; hot people go onto Leads.
+export function trackerExtra(type, d) {
+  if (type !== "community_join" && type !== "meetup_rsvp") return {};
+  const s = d.signals && typeof d.signals === "object" ? d.signals : {};
+  const str = (v) => String(v == null ? "" : v).slice(0, 60);
+  const answers = { product: str(s.product || d.product), countries: str(s.countries), nextOrder: str(s.nextOrder), pays: str(s.pays), tin: str(s.tin), based: str(s.based || d.region) };
+  const size = str(s.size);
+  const importing = !!answers.countries && answers.countries !== "Not yet importing" && answers.product !== "Not yet";
+  const soon = answers.nextOrder === "This month" || answers.nextOrder === "In 1 to 3 months";
+  const big = !!size && size !== "Under TZS 10M";
+  const parts = Object.entries({ ...answers, size }).filter(([, v]) => v).map(([k, v]) => k + ": " + v);
+  const community = type === "community_join";
+  return { platform: community ? "Ramani community" : "Meetup", touch: community ? "Waitlist" : "Meetup booking",
+    notes: [community ? "Waitlist" : "Meetup seat", ...parts].join("; ").slice(0, 400), answers, hot: importing && soon && big };
+}
+
 function badData(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return "data_not_object";
   let nodes = 0;
@@ -172,7 +189,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
   // The company name comes with it, so the sheet knows the business even before they write on WhatsApp.
   if (!third) {
     const business = String(d.business || d.company || "").slice(0, 120);
-    const t = toTracker(env, { name, business, phone: ph, email: em, type, page, consent: d.marketing_consent === true, mql: !!(mq && mq.mql), score: mq ? mq.score : null }).catch(() => {});
+    const t = toTracker(env, { name, business, phone: ph, email: em, type, page, consent: d.marketing_consent === true, mql: !!(mq && mq.mql), score: mq ? mq.score : null, ...trackerExtra(type, d) }).catch(() => {});
     if (waitUntil) waitUntil(t); else await t;
   }
 
