@@ -1,389 +1,120 @@
-<!doctype html><html lang="en"><head><script src="/config.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Importer Meetups and Webinars in Tanzania | Ramani</title>
-<style>
-:root{--bg:#F7F9FF;--surface:#FFFFFF;--sunk:#EEF2F8;--ink:#1E222E;--ink2:#374151;--muted:#4B5563;--line:#D9DDE7;--line2:#D1D5DB;
---brand:#04C401;--brand-deep:#0C4A8F;--brand-ink:#FFFFFF;--brand-soft:#E6F8E6;--accent:#E2B93B;--accent-soft:#FBF4DE;--warn:#C0392B;--warn-soft:#FDEEEE;
---sans:Galvji,"Inter","Segoe UI",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,monospace;--gut:max(16px,env(safe-area-inset-left,0px));--gutr:max(16px,env(safe-area-inset-right,0px))}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151C;--surface:#1E222E;--sunk:#262B38;--ink:#F7F9FF;--ink2:#D1D5DB;--muted:#9CA3AF;--line:#2E3442;--line2:#3A4150;--brand:#04C401;--brand-deep:#5897DC;--brand-ink:#FFFFFF;--brand-soft:#173019;--accent:#E2B93B;--accent-soft:#3A3220;--warn:#F28B8B;--warn-soft:#3A1F22}}
-:root[data-theme="dark"]{--bg:#12151C;--surface:#1E222E;--sunk:#262B38;--ink:#F7F9FF;--ink2:#D1D5DB;--muted:#9CA3AF;--line:#2E3442;--line2:#3A4150;--brand:#04C401;--brand-deep:#5897DC;--brand-ink:#FFFFFF;--brand-soft:#173019;--accent:#E2B93B;--accent-soft:#3A3220;--warn:#F28B8B;--warn-soft:#3A1F22}
-[hidden]{display:none!important}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
-:focus-visible{outline:2px solid var(--brand);outline-offset:2px;border-radius:4px}
-.cm-wrap{max-width:1120px;margin:0 auto;padding:0 var(--gutr) 0 var(--gut)}
-.cm-eb{font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--brand-text,var(--brand))}
-.cm-btn{display:inline-flex;align-items:center;gap:8px;font:700 15px var(--sans);text-decoration:none;border-radius:999px;padding:13px 22px;border:1px solid transparent;cursor:pointer}
-.cm-btn.p{background:var(--brand);color:var(--brand-ink)}.cm-btn.p:hover{background:var(--brand-deep)}
-.cm-btn.g{background:transparent;color:var(--ink);border-color:var(--line2)}.cm-btn.g:hover{border-color:var(--ink)}
-.cm-btn.sm{padding:9px 16px;font-size:14px}
-.cm-link{color:var(--brand-text,var(--brand));font-weight:700;text-decoration:none;background:none;border:0;padding:0;font:inherit;font-weight:700;cursor:pointer}.cm-link:hover{text-decoration:underline}
-section{padding:64px 0}
-h2.cm-h{font-size:clamp(26px,3.4vw,38px);line-height:1.15;letter-spacing:-.025em;font-weight:800;margin:10px 0 12px}
-.cm-lede{color:var(--muted);font-size:17px;max-width:42rem;margin:0}
-.pg-hero{padding:52px 0 28px}
-.pg-hero h1{font-size:clamp(32px,4.6vw,52px);line-height:1.06;letter-spacing:-.035em;font-weight:800;margin:12px 0 14px;text-wrap:balance}
-.pg-hero p{color:var(--muted);font-size:18px;margin:0;max-width:42rem}
-.cm-f{display:grid;gap:5px;min-width:0}
-.cm-f label,.cm-f .lb{font-weight:600;font-size:14px}
-.cm-f input,.cm-f select{font:500 16px var(--sans);color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:11px 13px;width:100%;min-width:0}
-.cm-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.cm-consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--ink2)}
-.cm-consent input{margin-top:3px;accent-color:var(--brand);width:16px;height:16px;flex:none}
-.cm-err{color:var(--warn);font-size:13.5px;font-weight:600;min-height:1em}
-.small{font-size:13.5px;color:var(--muted)}
-@media (max-width:600px){section{padding:44px 0}.cm-two{grid-template-columns:minmax(0,1fr)}}
-</style>
-<script>
-(function(){
-  // One record per person. A person is matched by email OR phone (normalised to +255...).
-  // ONCE types are kept only the first time a person submits them; other types are kept
-  // but linked to the existing person, so the same person never becomes two leads.
-  // In the live site the server (functions/api/lead.js) enforces the same rules for every device.
-  var R=window.RAMANI=window.RAMANI||{};
-  var PK="ramani_people", MK="ramani_me";
-  var ONCE={tool_lead:1,newsletter:1,community_join:1,registration:1,trip_alerts:1,rate_alert:1,freedays_alert:1,partner_review:1,dataroom_request:1,download:"item",download_notify:"item",academy_certificate:"item",importer_survey:1,report_notify:1,meetup_rsvp:"item",meetup_interest:"item"};
-  var THIRD={agent_referral:["client_phone"],bank_referral:["phone"]};
-  function get(k,d){ try{ var v=JSON.parse(localStorage.getItem(k)||"null"); return v==null?d:v; }catch(e){ return (R._m&&R._m[k])||d; } }
-  function put(k,v){ R._m=R._m||{}; R._m[k]=v; try{ if(v==null) localStorage.removeItem(k); else localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
-  function phone(p){
-    p=String(p||"").replace(/[^\d+]/g,""); if(p.charAt(0)==="+") p=p.slice(1); if(p.slice(0,2)==="00") p=p.slice(2);
-    if(/^0[67]\d{8}$/.test(p)) p="255"+p.slice(1); else if(/^[67]\d{8}$/.test(p)) p="255"+p;
-    return /^\d{9,15}$/.test(p)?"+"+p:"";
-  }
-  function email(e){ e=String(e||"").trim().toLowerCase(); return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)?e:""; }
-  function keysOf(type,d){
-    var k=[];
-    if(THIRD[type]){ THIRD[type].forEach(function(f){ var p=phone(d[f]); if(p) k.push("p:"+p); }); return k; }
-    var e=email(d.email), p=phone(d.phone||d.whatsapp);
-    if(e) k.push("e:"+e); if(p) k.push("p:"+p);
-    return k;
-  }
-  function action(type,d){ if(THIRD[type]) return type; var o=ONCE[type]; if(!o) return ""; return o==="item"?type+":"+(d.item||""):type; }
-  function load(){ var db=get(PK,null); if(!db||!db.p) db={p:{},i:{},blocked:0}; return db; }
+<meta name="description" content="A free monthly meetup for importers at Isale House, Mikocheni, Dar es Salaam, and recordings of every Ramani webinar. Reserve your seat on WhatsApp.">
+<link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png"><link rel="apple-touch-icon" href="brand/ramani-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="rd.css">
+<script src="/config.js"></script>
+</head>
+<body class="rd">
+<header data-rd-header></header>
+<main class="rd-main"><div class="rd-wrap" style="max-width:760px">
 
-  var toastEl=null, toastT=0;
-  function toast(text){
-    if(!document.body) return;
-    if(!toastEl){
-      toastEl=document.createElement("div"); toastEl.setAttribute("role","status"); toastEl.setAttribute("aria-live","polite");
-      toastEl.style.cssText="position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:90;max-width:min(92vw,460px);background:var(--deep,#16301b);color:var(--deep-ink,#fff);font:600 14px/1.4 var(--sans,system-ui,sans-serif);padding:12px 16px;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);text-align:center";
-      document.body.appendChild(toastEl);
-    }
-    toastEl.textContent=text; toastEl.hidden=false; clearTimeout(toastT); toastT=setTimeout(function(){ toastEl.hidden=true; },5000);
-  }
+<span class="rd-eyebrow" data-sw="Mikutano na webinar">Meetups and webinars</span>
+<h1 class="rd-h1" style="margin-top:6px" data-sw="Kutana na waagizaji waliokwisha fanya">Meet importers who have done it</h1>
+<p class="rd-lead" data-sw="Mkutano wa bure kila mwezi Dar es Salaam, na rekodi ya kila webinar ya Ramani.">A free monthly meetup in Dar es Salaam, and a recording of every Ramani webinar.</p>
 
-  R.people={
-    phone:phone, email:email, toast:toast,
-    me:function(){ return get(MK,null); },
-    forgetMe:function(){ put(MK,null); },
-    clear:function(){ put(PK,null); put(MK,null); },
-    stats:function(){ var db=load(); return {people:Object.keys(db.p).length,blocked:db.blocked||0}; },
-    has:function(type,item){ var me=get(MK,null); if(!me||!me.id) return false; var p=load().p[me.id]; var a=ONCE[type]==="item"?type+":"+(item||""):type; return !!(p&&p.a.indexOf(a)>=0); },
-    register:function(type,d){
-      d=d||{}; var keys=keysOf(type,d); if(!keys.length) return {id:"",isNew:false,duplicate:false};
-      var db=load(), id=null, now=new Date().toISOString();
-      keys.forEach(function(k){ if(!id&&db.i[k]) id=db.i[k]; });
-      keys.forEach(function(k){ var o=db.i[k]; if(o&&o!==id&&db.p[o]){ // email and phone were two records: merge into one
-        var a=db.p[id], b=db.p[o]; b.a.forEach(function(x){ if(a.a.indexOf(x)<0) a.a.push(x); }); if(!a.name) a.name=b.name; if(!a.email) a.email=b.email; if(!a.phone) a.phone=b.phone; if(b.first<a.first) a.first=b.first;
-        for(var j in db.i) if(db.i[j]===o) db.i[j]=id; delete db.p[o]; } });
-      var isNew=!id;
-      if(isNew){ id="c"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); db.p[id]={id:id,first:now,a:[],referred:!!THIRD[type]}; }
-      var p=db.p[id]; keys.forEach(function(k){ if(!db.i[k]) db.i[k]=id; });
-      var nm=THIRD[type]?(d.client||d.customer):d.name;
-      if(nm&&!p.name) p.name=nm;
-      keys.forEach(function(k){ if(k.charAt(0)==="e"&&!p.email) p.email=k.slice(2); if(k.charAt(0)==="p"&&!p.phone) p.phone=k.slice(2); });
-      p.last=now;
-      var act=action(type,d), dup=!!(act&&p.a.indexOf(act)>=0);
-      if(dup) db.blocked=(db.blocked||0)+1; else if(act) p.a.push(act);
-      put(PK,db);
-      var bz=THIRD[type]?"":(d.business||d.company); if(bz&&!p.business) p.business=String(bz).slice(0,120);
-      if(!THIRD[type]){ var me={id:id}; if(p.name) me.name=p.name; if(p.business) me.business=p.business; if(p.email) me.email=p.email; if(p.phone) me.phone=p.phone; put(MK,me); }
-      return {id:id,isNew:isNew,duplicate:dup};
-    }
-  };
-})();
-(function(){
-  // Every form submission posts to RAMANI.endpoint (the lead database).
-  var R=window.RAMANI=window.RAMANI||{};
-  if(typeof R.endpoint!=="string") R.endpoint="";
-  var KEY="ramani_test_inbox";
-  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||"[]")||[]; }catch(e){ return R._mem||[]; } }
-  function save(list){ R._mem=list; try{ localStorage.setItem(KEY,JSON.stringify(list)); }catch(e){} }
-  
-  function count(){ var a=document.getElementById("inboxLink"); if(a) a.textContent="Test inbox ("+load().length+")"; }
-  function dupNote(type){ try{ window.dispatchEvent(new CustomEvent("ramani-duplicate",{detail:{type:type}})); }catch(e){} if(R.people) R.people.toast(/referral$/.test(type||"")?"This client has already been referred, so they were not added twice.":"We already have your details, so nothing was added twice."); }
-  R.send=function(type,data,opts){
-    var payload={id:"t"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),type:type,page:(location.pathname.split("/").pop()||"index.html"),hash:location.hash||"",at:new Date().toISOString(),data:data||{}};
-    var reg=R.people?R.people.register(type,payload.data):{};
-    R.lastDuplicate=!!reg.duplicate;
-    if(reg.duplicate){ if(!(opts&&opts.quiet)) dupNote(type); return Promise.resolve({ok:true,test:true,duplicate:true,contact_id:reg.id}); }
-    if(reg.id){ payload.contact_id=reg.id; payload.contact_status=reg.isNew?"new":"existing"; }
-    
-    try{ window.dispatchEvent(new CustomEvent("ramani-inbox")); }catch(e){}
-    if(!R.endpoint) return Promise.resolve({ok:true,test:true,contact_id:reg.id||"",contact_status:payload.contact_status||""});
-    try{
-      return fetch(R.endpoint,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(payload),keepalive:true})
-        .then(function(){return {ok:true};},function(){return {ok:false};});
-    }catch(e){ return Promise.resolve({ok:false}); }
-  };
-  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",count); else count();
-  window.addEventListener("storage",function(e){ if(e.key===KEY) count(); });
-})();
-</script>
-<link rel="icon" type="image/png" sizes="32x32" href="brand/favicon-32.png"><link rel="apple-touch-icon" href="brand/ramani-icon.png"><link rel="stylesheet" href="ramani-ds.css">
-</head><body>
-<script src="brain/kb.js"></script>
-<script src="brain/core.js"></script>
-<script src="brain/uliza.js" defer></script>
-
-<script src="i18n/sw.js"></script>
-<script src="i18n/engine.js"></script>
-<style id="rg-css">
-.rg{position:sticky;top:0;z-index:60;background:color-mix(in srgb,var(--bg,#fff) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line,#ddd);font-family:Galvji,"Inter",system-ui,sans-serif}
-.rg-in{max-width:1180px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));height:58px;display:flex;align-items:center;gap:14px}
-.rg a{color:inherit}
-.rg-logo{display:flex;align-items:center;gap:8px;text-decoration:none;font:800 19px/1 Galvji,"Inter",system-ui,sans-serif;letter-spacing:-.03em;color:var(--ink,#1E222E)}
-.rg-logo svg{width:26px;height:26px}
-.rg-nav{display:flex;align-items:center;gap:2px;margin-left:8px}
-.rg-nav>a,.rg-res{background:none;border:0;text-decoration:none;font:600 14.5px Galvji,"Inter",system-ui,sans-serif;color:var(--ink,#1E222E);padding:8px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:4px}
-.rg-nav>a:hover,.rg-res:hover,.rg-res[aria-expanded=true]{background:var(--brand-soft,#e6f1e5)}
-.rg-dd{position:relative}
-.rg-menu{position:absolute;top:calc(100% + 8px);left:-8px;width:340px;background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:16px;box-shadow:0 24px 60px rgba(0,0,0,.18);padding:8px;display:none;z-index:70}
-.rg-menu.open{display:block}
-.rg-menu a,.rg-menu .rg-soon{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:start;text-decoration:none;padding:10px;border-radius:12px;color:var(--ink,#1E222E)}
-.rg-menu a:hover,.rg-menu a[aria-current=page]{background:var(--brand-soft,#e6f1e5)}
-.rg-menu .rg-soon{opacity:.7;cursor:default}
-.rg-mi{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--brand-soft,#e6f1e5);color:var(--brand-text,var(--brand,#04C401))}
-.rg-mi svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.rg-menu b{display:block;font-size:15px}
-.rg-menu small{display:block;font-size:13px;color:var(--muted,#4B5563);line-height:1.4}
-.rg-menu em{display:inline-block;font:700 10px/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;padding:3px 6px;border-radius:5px;margin-left:6px;vertical-align:2px;font-style:normal;background:var(--bg,#f4f7f3);color:var(--muted,#4B5563)}
-.rg-sp{flex:1}
-.rg-lang{font:700 13px "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.04em;border:1px solid var(--line,#ddd);background:var(--surface,#fff);color:var(--ink,#1E222E);border-radius:999px;height:36px;min-width:44px;padding:0 10px;cursor:pointer}
-.rg-lang:hover{border-color:var(--brand,#04C401);color:var(--brand-text,var(--brand,#04C401))}
-.rg-cta{background:var(--brand,#04C401);color:var(--brand-ink,#fff)!important;text-decoration:none;border-radius:999px;padding:9px 16px;font:700 14px Galvji,"Inter",system-ui,sans-serif;white-space:nowrap}
-@media (max-width:760px){.rg-nav>a{display:none}.rg-nav{margin-left:auto}.rg-sp{display:none}.rg-menu{position:fixed;top:62px;left:16px;right:16px;width:auto;max-height:calc(100vh - 80px);overflow-y:auto}}
-@media (max-width:420px){.rg-cta{display:none}}
-</style>
-<header class="rg"><div class="rg-in">
-<a class="rg-logo" href="index.html#learn" aria-label="Ramani"><img class="lg-l" src="brand/ramani-wordmark.png" alt="" width="145" height="32"><img class="lg-d" src="brand/ramani-wordmark-white.png" alt="" width="145" height="32"></a>
-<nav class="rg-nav" aria-label="Main">
-<a href="https://www.ramani.io" target="_blank" rel="noopener">Import finance</a>
-<div class="rg-dd"><button type="button" class="rg-res" aria-expanded="false" aria-controls="rgMenu">Resources <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
-<div class="rg-menu" id="rgMenu">
-<a href="resources.html"><span class="rg-mi"><svg viewBox="0 0 24 24"><path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="m16 5 3.5-1 2.5 15-3.5 1z"/></svg></span><span><b>Resource library <em>New</em></b><small>Every tool, template, guide and course in one place</small></span></a>
-<a href="tools.html"><span class="rg-mi"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M8 15h2M12 15h2M8 18h2M12 18h4"/></svg></span><span><b>Tools</b><small>Free calculators, planners and checklists for importers, wholesalers, agents and banks</small></span></a>
-<a href="index.html#learn"><span class="rg-mi"><svg viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z"/><path d="M9 8h7M9 11h5"/></svg></span><span><b>Learn</b><small>Guides, numbers and stories to import with less risk</small></span></a>
-<a href="community.html"><span class="rg-mi"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span><span><b>Community <em>New</em></b><small>Biashara Tanzania: the online community and monthly meetup for importers</small></span></a>
-<span class="rg-soon" aria-disabled="true"><span class="rg-mi"><svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/></svg></span><span><b>Case studies <em>Coming soon</em></b><small>Traders who grew with Ramani, in their own words</small></span></span>
-<a href="glossary.html"><span class="rg-mi"><svg viewBox="0 0 24 24"><path d="M4 4h12a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4V4Z"/><path d="M8 9h8M8 13h5"/></svg></span><span><b>Glossary <em>New</em></b><small>The words importers use, in Kiswahili and English</small></span></a>
-<a href="downloadables.html"><span class="rg-mi"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg></span><span><b>Downloadables <em>New</em></b><small>Checklists, worksheets, import data and webinar recordings</small></span></a>
-<a href="academy.html"><span class="rg-mi"><svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5-10-5Z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/></svg></span><span><b>Academy <em>New</em></b><small>Free short courses with a certificate to share</small></span></a>
-<a href="state-of-tanzanian-importers-2026.html"><span class="rg-mi"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span><span><b>Latest report <em>New</em></b><small>State of Tanzanian Importers 2026: take the survey</small></span></a>
-</div></div>
-<a href="https://www.ramani.io/contact" target="_blank" rel="noopener">Contact</a>
-</nav>
-<span class="rg-sp"></span>
-<button type="button" class="rg-lang" data-noi18n>SW</button>
-<a class="rg-cta" href="https://www.ramani.io/apply/start" target="_blank" rel="noopener">Get started</a>
-</div></header>
-<script>(function(){var b=document.querySelector(".rg-res"),m=document.getElementById("rgMenu");if(!b)return;function s(o){b.setAttribute("aria-expanded",String(o));m.classList.toggle("open",o);}
-b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contains("open"));});document.addEventListener("click",function(e){if(!e.target.closest(".rg-dd"))s(false);});document.addEventListener("keydown",function(e){if(e.key==="Escape")s(false);});})();</script>
-
-<style>
-.hb-wrap{max-width:1120px;margin:0 auto;padding:0 var(--gutr) 0 var(--gut)}
-.hb-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px}
-.hb-grid{display:grid;gap:14px}
-.hb-g2{grid-template-columns:repeat(2,minmax(0,1fr))}.hb-g3{grid-template-columns:repeat(3,minmax(0,1fr))}.hb-g4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.hb-ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--brand-soft);color:var(--brand-text,var(--brand));flex:none}
-.hb-ic svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.hb-pill{display:inline-flex;align-items:center;gap:6px;font:600 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:4px 10px;background:var(--sunk);color:var(--muted)}
-.hb-pill.new{background:var(--accent-soft);color:var(--accent)}
-.hb-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 15px var(--sans);text-decoration:none;border-radius:12px;padding:12px 18px;border:1px solid transparent;cursor:pointer;background:var(--brand);color:var(--brand-ink)}
-.hb-btn:hover{background:var(--brand-deep)}
-.hb-btn.g{background:transparent;color:var(--ink);border-color:var(--line2)}.hb-btn.g:hover{border-color:var(--ink)}
-.hb-btn.sm{padding:9px 14px;font-size:14px;border-radius:10px}
-.hb-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.hb-acts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.hb-f{display:grid;gap:6px;min-width:0}
-.hb-f label,.hb-f .lb{font-weight:600;font-size:14px}
-.hb-f input,.hb-f select,.hb-f textarea{font:500 16px var(--sans);color:var(--ink);background:var(--bg);border:1px solid var(--line2);border-radius:10px;padding:11px 13px;width:100%;min-width:0}
-.hb-f textarea{min-height:80px;resize:vertical}
-.hb-note{font-size:13.5px;color:var(--muted)}
-.hb-kpi{background:var(--sunk);border-radius:14px;padding:14px 16px;min-width:0}
-.hb-kpi .k{font-size:13px;color:var(--muted);font-weight:600}
-.hb-kpi .v{font:600 clamp(20px,2.4vw,26px)/1.2 var(--mono);letter-spacing:-.02em;margin-top:4px;overflow-wrap:anywhere}
-.hb-kpi .d{font-size:12.5px;color:var(--muted);margin-top:2px}
-.hb-msg{font-size:14px;font-weight:600;color:var(--brand-text,var(--brand));min-height:1em}
-.hb-err{color:var(--warn);font-size:13.5px;font-weight:600;min-height:1em}
-.hb-sec{padding:40px 0}
-.hb-h2{font-size:clamp(24px,3vw,32px);line-height:1.15;letter-spacing:-.02em;font-weight:800;margin:8px 0 10px}
-.hb-lede{color:var(--muted);font-size:17px;max-width:44rem;margin:0}
-.hb-crumb{font-size:14px;color:var(--muted);margin-bottom:6px}.hb-crumb a{color:var(--brand-text,var(--brand));text-decoration:none;font-weight:600}
-.hb-back{position:fixed;inset:0;z-index:80;background:rgba(8,20,10,.55);display:grid;place-items:center;padding:16px}
-.hb-modal{background:var(--surface);color:var(--ink);border-radius:18px;padding:24px;width:100%;max-width:440px;max-height:92vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.3)}
-.hb-modal h2{margin:0 0 6px;font-size:22px;font-weight:800;letter-spacing:-.02em}
-.hb-modal p{margin:0 0 14px;color:var(--muted);font-size:14.5px}
-.hb-modal form{display:grid;gap:12px}
-.hb-cons{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--ink2)}
-.hb-cons input{margin-top:3px;accent-color:var(--brand);width:16px;height:16px;flex:none}
-@media (max-width:900px){.hb-g3,.hb-g4{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:600px){.hb-g2,.hb-g3,.hb-g4{grid-template-columns:minmax(0,1fr)}.hb-card{padding:18px}}
-@media print{.rg,.rn,.hb-noprint,header,nav{display:none!important}body{background:#fff}.hb-card{border:0;padding:0}}
-</style>
-<script src="data/live.js"></script>
-<script>
-(function(){
-  var SW=function(){return document.documentElement.lang==="sw";};
-  function me(){ var P=window.RAMANI&&RAMANI.people; return P?P.me():null; }
-  var back=null, cb=null, ctx="";
-  function build(){
-    back=document.createElement("div"); back.className="hb-back"; back.hidden=true;
-    back.innerHTML='<div class="hb-modal" role="dialog" aria-modal="true" aria-labelledby="hg-t"><h2 id="hg-t"></h2><p id="hg-p"></p>'+
-      '<form novalidate id="hg-f"><div class="hb-f"><label for="hg-name" id="hg-ln"></label><input id="hg-name" autocomplete="name"></div>'+
-      '<div class="hb-f"><label for="hg-biz" id="hg-lb"></label><input id="hg-biz" autocomplete="organization"></div>'+
-      '<div class="hb-f"><label for="hg-phone" id="hg-lp"></label><input id="hg-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+255 7xx xxx xxx"></div>'+
-      '<label class="hb-cons"><input type="checkbox" id="hg-ok"><span id="hg-lc"></span></label>'+
-      '<span class="hb-err" id="hg-err" aria-live="polite"></span>'+
-      '<div class="hb-acts" style="justify-content:space-between"><button type="button" class="hb-btn g sm" id="hg-x"></button><button type="submit" class="hb-btn" id="hg-go"></button></div></form></div>';
-    document.body.appendChild(back);
-    var $=function(i){return document.getElementById(i);};
-    $("hg-x").addEventListener("click",close);
-    back.addEventListener("click",function(e){ if(e.target===back) close(); });
-    back.addEventListener("keydown",function(e){ if(e.key==="Escape") close(); });
-    $("hg-f").addEventListener("submit",function(e){
-      e.preventDefault();
-      var n=$("hg-name").value.trim(), bz=$("hg-biz").value.trim(), ph=$("hg-phone").value.replace(/[\s()-]/g,""), err="";
-      if(!n) err=SW()?"Tafadhali andika jina lako kamili.":"Please enter your full name.";
-      else if(!bz) err=SW()?"Tafadhali andika jina la kampuni au biashara yako.":"Please enter your company or business name.";
-      else if(!/^(\+?255|0)[67]\d{8}$/.test(ph)) err=SW()?"Tafadhali andika namba yako ya WhatsApp, kwa mfano +255 712 345 678.":"Please enter your WhatsApp number, for example +255 712 345 678.";
-      else if(!$("hg-ok").checked) err=SW()?"Tafadhali kubali tukutumie ulichoomba.":"Please agree so we can send you what you asked for.";
-      $("hg-err").textContent=err; if(err) return;
-      var d={name:n,business:bz,phone:ph,marketing_consent:true,tools_page:ctx,language:SW()?"sw":"en"};
-      if(window.RAMANI&&RAMANI.send) RAMANI.send("tool_lead",d,{quiet:true});
-      var f=cb; back.hidden=true; cb=null; if(f) f(me()||{name:n,business:bz,phone:ph});
-    });
-  }
-  function close(){ if(back) back.hidden=true; cb=null; }
-  window.RGate={
-    me:me,
-    need:function(context,title,fn){
-      var m=me(); if(m&&m.phone&&m.name&&(m.business||m.company)){ fn(m); return; }
-      if(!back) build(); ctx=context||""; cb=fn;
-      var $=function(i){return document.getElementById(i);};
-      $("hg-t").textContent=title||(SW()?"Karibu":"One quick step");
-      $("hg-p").textContent=SW()?"Ni bure. Acha jina lako, kampuni na namba yako ya WhatsApp mara moja tu, hatutakuuliza tena kwenye zana yoyote ya Ramani.":"It is free. Leave your name, company and WhatsApp number once and we will not ask again on any Ramani tool.";
-      $("hg-ln").textContent=SW()?"Jina kamili":"Full name"; $("hg-lb").textContent=SW()?"Jina la kampuni au biashara":"Company or business name"; $("hg-lp").textContent=SW()?"Namba ya WhatsApp":"WhatsApp number";
-      $("hg-lc").textContent=SW()?"Ndiyo, Ramani inaweza kunitumia nilichoomba pamoja na vidokezo na zana mpya kwa WhatsApp na SMS. Naweza kujiondoa wakati wowote.":"Yes, Ramani may send me what I asked for, plus tips and new tools, on WhatsApp and SMS. I can stop them at any time.";
-      $("hg-x").textContent=SW()?"Si sasa":"Not now"; $("hg-go").textContent=SW()?"Endelea":"Continue"; $("hg-err").textContent="";
-      if(m){ if(m.name) $("hg-name").value=m.name; if(m.business||m.company) $("hg-biz").value=m.business||m.company; if(m.phone) $("hg-phone").value=m.phone; }
-      back.hidden=false; $("hg-name").focus();
-    }
-  };
-  // Save a file through the viewer's downloads permission, else a normal browser download.
-  window.RSave=function(name,data,type,done){
-    done=done||function(){};
-    var fallback=function(){ try{ var b=data instanceof Blob?data:new Blob([data],{type:type||"text/plain"}); var a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=name; document.body.appendChild(a); a.click(); a.remove(); done(true); }catch(e){ done(false); } };
-    var p=window.claude&&window.claude.use?window.claude.use("downloads"):Promise.resolve(null);
-    p.then(function(dl){ if(!dl) return fallback(); dl.save({filename:name,data:data}).then(function(){ done(true); },function(e){ if(e&&e.code==="declined") done(false); else fallback(); }); },fallback);
-  };
-})();
-</script>
-<style>
-.ev-hero{padding:48px 0 18px}
-.ev-hero h1{font-size:clamp(30px,4.4vw,48px);line-height:1.06;letter-spacing:-.035em;font-weight:800;margin:10px 0 12px;text-wrap:balance}
-.ev-hero p{color:var(--muted);font-size:18px;margin:0;max-width:44rem}
-.ev-main{display:grid;grid-template-columns:160px minmax(0,1fr);gap:20px;align-items:center}
-.ev-date{background:var(--brand);color:var(--brand-ink);border-radius:16px;padding:18px;text-align:center}
-.ev-date b{display:block;font:600 40px/1 var(--mono)}.ev-date span{font-weight:700;font-size:14px}
-.ev-main h2{margin:0 0 6px;font-size:24px;letter-spacing:-.02em}
-.ev-main ul{margin:8px 0 14px;padding-left:20px;color:var(--ink2);display:grid;gap:4px}
-.ev-cities{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.ev-city{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
-.ev-city b{flex:1;font-size:16px}
-.ev-city .hb-btn[disabled]{opacity:.7;cursor:default}
-.ev-ws{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.ev-w{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
-.ev-w h3{margin:4px 0 0;font-size:18px;line-height:1.3}.ev-w p{margin:0;color:var(--muted);font-size:14.5px}
-.ev-w .hb-btn{margin-top:auto}
-.ev-sug{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
-@media (max-width:900px){.ev-cities,.ev-ws{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:600px){.ev-cities,.ev-ws,.ev-main,.ev-sug{grid-template-columns:minmax(0,1fr)}.ev-date{display:flex;gap:10px;align-items:baseline;justify-content:center}}
-</style>
-<main>
-<section class="ev-hero"><div class="hb-wrap">
-  <div class="hb-crumb"><a href="resources.html">Resource library</a> / Events</div>
-  <span class="cm-eb">Meetups and webinars</span>
-  <h1>Meet other importers and learn from the people who have done it</h1>
-  <p>A free monthly meetup in Dar es Salaam, meetups in more cities as members ask for them, and recordings of every Ramani webinar.</p>
-</div></section>
-<section class="hb-sec" style="padding-top:8px"><div class="hb-wrap">
-  <div class="hb-card ev-main">
-    <div class="ev-date"><b>3rd</b><span>week of every month</span></div>
-    <div><span class="hb-pill">Dar es Salaam</span><h2 style="margin-top:8px">Tanzania importers meetup</h2>
-      <ul><li>Isale House, Mikocheni, Dar es Salaam</li><li>One importer shares their story, then open questions with the Ramani team</li><li>Free for Biashara Tanzania members, with limited seats</li></ul>
-      <div class="hb-acts"><button type="button" class="hb-btn" id="evSeat">Reserve my seat</button><a class="hb-btn g" href="community.html">About Biashara Tanzania</a></div>
-      <p class="hb-msg" id="evMsg" aria-live="polite" data-noi18n></p></div>
+<section class="rd-sec rd-dark" style="display:flex;flex-direction:column;gap:14px">
+  <div style="display:flex;gap:14px;align-items:center">
+    <div style="width:64px;height:64px;border-radius:14px;background:var(--g);display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0;color:#fff"><strong style="font-size:22px;line-height:1" data-sw="Wiki 3">3rd</strong><span style="font-size:11px;font-weight:700;color:#fff" data-sw="YA MWEZI">WEEK</span></div>
+    <div><h2 style="font-size:19px;line-height:1.25" data-sw="Mkutano wa waagizaji Tanzania">Tanzania importers meetup</h2><span class="rd-sm" data-sw="Kila mwezi, Dar es Salaam">Every month, Dar es Salaam</span></div>
   </div>
-</div></section>
-<section class="hb-sec" style="padding-top:0"><div class="hb-wrap">
-  <h2 class="hb-h2">Meetups by city</h2>
-  <p class="hb-lede" style="margin-bottom:16px">Tell us where you are. When 30 importers in a city ask, we plan a meetup there and invite you first.</p>
-  <div class="ev-cities"><div class="ev-city"><span class="hb-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b>Arusha</b><button type="button" class="hb-btn g sm" data-city="aru">Bring a meetup here</button></div><div class="ev-city"><span class="hb-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b>Mwanza</b><button type="button" class="hb-btn g sm" data-city="mwz">Bring a meetup here</button></div><div class="ev-city"><span class="hb-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b>Mbeya</b><button type="button" class="hb-btn g sm" data-city="mby">Bring a meetup here</button></div><div class="ev-city"><span class="hb-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b>Dodoma</b><button type="button" class="hb-btn g sm" data-city="dod">Bring a meetup here</button></div><div class="ev-city"><span class="hb-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b>Zanzibar</b><button type="button" class="hb-btn g sm" data-city="znz">Bring a meetup here</button></div><div class="ev-city"><span class="hb-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><b>Morogoro</b><button type="button" class="hb-btn g sm" data-city="mor">Bring a meetup here</button></div></div>
-</div></section>
-<section class="hb-sec" style="padding-top:0"><div class="hb-wrap">
-  <h2 class="hb-h2">Webinar replays</h2>
-  <p class="hb-lede" style="margin-bottom:16px">Every Ramani webinar is recorded. Get an SMS when a replay is ready.</p>
-  <div class="ev-ws"><article class="hb-card ev-w"><span class="hb-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg></span><span class="hb-pill">Replay coming soon</span><h3>Paying suppliers abroad safely</h3><p>Dollars, yuan, bank transfers and agents: what each costs and how to avoid scams.</p><button type="button" class="hb-btn g sm" data-web="web1">Notify me</button></article><article class="hb-card ev-w"><span class="hb-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg></span><span class="hb-pill">Replay coming soon</span><h3>Port costs in 2027: what changes</h3><p>Duty, levies and port charges after the 2026/27 budget, explained for importers.</p><button type="button" class="hb-btn g sm" data-web="web2">Notify me</button></article><article class="hb-card ev-w"><span class="hb-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3V9Z"/></svg></span><span class="hb-pill">Replay coming soon</span><h3>From shared loads to a full container</h3><p>When a full container pays and how to plan and fund the first one.</p><button type="button" class="hb-btn g sm" data-web="web3">Notify me</button></article></div>
-  <div class="hb-card" style="margin-top:16px"><form class="ev-sug" id="evSug" novalidate><div class="hb-f"><label for="ev-topic">What should our next webinar be about?</label><input id="ev-topic" placeholder="For example: importing tiles from India"></div><button type="submit" class="hb-btn">Suggest a topic</button></form><p class="hb-msg" id="evSugMsg" aria-live="polite" data-noi18n></p></div>
-</div></section>
-</main>
+  <ul style="margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;color:#E5E8F0">
+    <li>Isale House, Mikocheni</li>
+    <li data-sw="Mwagizaji mmoja anasimulia safari yake, kisha maswali na timu ya Ramani">One importer shares their story, then open questions with the Ramani team</li>
+    <li data-sw="Bure kwa wanachama wa Biashara Tanzania. Nafasi ni chache.">Free for Biashara Tanzania members. Seats are limited.</li>
+  </ul>
+  <form id="rsvp" class="rd-form rd-card" style="color:var(--tx)" novalidate>
+    <strong style="font-size:16px" data-sw="Hifadhi nafasi yako">Reserve your seat</strong>
+    <div id="rsvp-f"></div>
+    <div class="rd-f"><label for="rs-imp" data-sw="Unaagiza nini?">What do you import?</label>
+      <select id="rs-imp"><option value="" data-sw="Chagua moja">Choose one</option><option>Spare parts</option><option>Home appliances</option><option>Cosmetics</option><option>Beverages</option><option>Food</option><option>Tyres</option><option>PPE</option><option>Electronics (not phones)</option><option>Clothes</option><option value="Other" data-sw="Nyingine">Something else</option><option value="Not yet" data-sw="Bado siagizi">Not importing yet</option></select></div>
+    <p class="rd-err" role="alert"></p>
+    <button class="rd-btn" type="submit" data-sw="Hifadhi nafasi yangu">Reserve my seat</button>
+    <span class="rd-xs rd-mu" style="text-align:center" data-sw="Tunathibitisha nafasi yako na kukutumia ramani WhatsApp">We confirm your seat and send the map on WhatsApp</span>
+  </form>
+</section>
+
+<section class="rd-sec">
+  <h2 class="rd-h2" data-sw="Leta mkutano mkoani kwako">Bring a meetup to your city</h2>
+  <p class="rd-mu" style="margin:6px 0 12px" data-sw="Waagizaji 30 wa mji mmoja wakiomba, tunapanga mkutano huko na kukualika wewe kwanza.">When 30 importers in a city ask, we plan a meetup there and invite you first.</p>
+  <div class="rd-chips" id="cities"></div>
+  <button class="rd-btn rd-out" style="margin-top:12px" id="city-go" type="button" disabled data-sw="Chagua mji">Choose a city</button>
+  <p class="rd-ok" id="city-ok" role="status"></p>
+</section>
+
+<section class="rd-sec">
+  <h2 class="rd-h2" style="margin-bottom:12px" data-sw="Rekodi za webinar">Webinar replays</h2>
+  <div class="rd-list" id="replays"></div>
+  <form id="topic" class="rd-sec" style="display:flex;gap:8px;margin-top:12px" novalidate>
+    <label class="rd-sr" for="tp" data-sw="Pendekeza mada ya webinar">Suggest a webinar topic</label>
+    <input class="rd-in" id="tp" maxlength="200" placeholder="Suggest the next webinar topic" data-sw-ph="Pendekeza mada ya webinar ijayo" style="flex:1;min-width:0">
+    <button class="rd-btn rd-ink" style="width:auto" type="submit" data-sw="Tuma">Send</button>
+  </form>
+  <p class="rd-ok" id="topic-ok" role="status"></p>
+</section>
+
+<section class="rd-sec rd-soft" style="display:flex;flex-direction:column;gap:8px">
+  <strong style="font-size:18px" data-sw="Taarifa ya Jumatatu kwenye WhatsApp">The Monday update on WhatsApp</strong>
+  <p style="margin:0" data-sw="Kiwango cha dola na yuan, kilichobadilika bandarini na dokezo moja la uagizaji unaloweza kutumia wiki hii. Bure.">The dollar and yuan rate, what moved at the port and one import tip you can use this week. Free.</p>
+  <button class="rd-btn" type="button" id="monday" data-sw="Ipokee WhatsApp">Get it on WhatsApp</button>
+  <p class="rd-ok" id="monday-ok" role="status"></p>
+</section>
+
+</div></main>
+<footer class="rd-ft"><div class="rd-wrap"><a href="index.html" data-sw="Mwanzo">Home</a><a href="community.html" data-sw="Jumuiya">Community</a><a href="downloadables.html" data-sw="Vipakuliwa">Downloads</a><span style="flex:1"></span><span class="rd-mu">Ramani, Isale House, Mikocheni, Dar es Salaam</span></div></footer>
+<script src="rd.js"></script>
 <script>
 (function(){
-  var SW=function(){return document.documentElement.lang==="sw";}, $=function(i){return document.getElementById(i);};
-  var P=window.RAMANI&&RAMANI.people;
-  function mark(btn){ btn.disabled=true; btn.textContent=SW()?"Umeomba ✓":"Requested ✓"; }
-  $("evSeat").addEventListener("click",function(){ RGate.need("meetup",SW()?"Hifadhi nafasi yako":"Reserve your seat",function(m){
-    var done=function(r){ $("evMsg").textContent=(r&&r.duplicate)?(SW()?"Tayari una nafasi. Tutakutumia tarehe kwa SMS.":"You already have a seat. We will send the date by SMS."):(SW()?"Nafasi imehifadhiwa. Tutakutumia tarehe na ramani kwa SMS.":"Seat reserved. We will send the date and directions by SMS."); };
-    if(window.RAMANI) RAMANI.send("meetup_rsvp",{item:"dar",name:m.name,phone:m.phone,marketing_consent:true},{quiet:true}).then(done,done); else done(); }); });
-  document.querySelectorAll("[data-city]").forEach(function(b){ var k=b.getAttribute("data-city"); if(P&&P.has("meetup_interest",k)) mark(b);
-    b.addEventListener("click",function(){ RGate.need("meetup",SW()?"Leta mkutano mji wako":"Bring a meetup to your city",function(m){ if(window.RAMANI) RAMANI.send("meetup_interest",{item:k,city:b.parentNode.querySelector("b").textContent,name:m.name,phone:m.phone,marketing_consent:true},{quiet:true}); mark(b); }); }); });
-  document.querySelectorAll("[data-web]").forEach(function(b){ var k=b.getAttribute("data-web"); if(P&&P.has("download_notify",k)) mark(b);
-    b.addEventListener("click",function(){ RGate.need("webinar",SW()?"Pata marudio":"Get the replay",function(m){ if(window.RAMANI) RAMANI.send("download_notify",{item:k,name:m.name,phone:m.phone,marketing_consent:true},{quiet:true}); mark(b); }); }); });
-  $("evSug").addEventListener("submit",function(e){ e.preventDefault(); var t=$("ev-topic").value.trim(); if(!t){ $("evSugMsg").textContent=SW()?"Andika mada kwanza.":"Write a topic first."; return; }
-    RGate.need("webinar",SW()?"Pendekeza mada":"Suggest a topic",function(m){ if(window.RAMANI) RAMANI.send("webinar_topic",{topic:t.slice(0,200),name:m.name,phone:m.phone},{quiet:true}); $("ev-topic").value=""; $("evSugMsg").textContent=SW()?"Asante! Tutakujulisha tukiifanya.":"Thank you! We will tell you if we run it."; }); });
+  var f=document.getElementById("rsvp");
+  document.getElementById("rsvp-f").outerHTML='<div class="rd-form">'+RD.fields("rs")+'</div>';
+  RD.apply(); RD.fill(f);
+  f.addEventListener("submit",function(e){
+    e.preventDefault();
+    var c=RD.readContact(f); if(!c) return;
+    var imp=document.getElementById("rs-imp").value;
+    var b=f.querySelector("button[type=submit]"); b.disabled=true;
+    RD.lead("meetup_rsvp",{name:c.name,business:c.business,phone:c.phone,item:"dar-monthly",product:imp});
+    RD.confirm({contact:c,what:"seat at the importers meetup",whatSw:"nafasi yangu kwenye mkutano wa waagizaji",title:RD.t("Importers meetup","Mkutano wa waagizaji"),item:"dar-monthly",
+      summary:RD.t("Your seat at the Tanzania importers meetup is reserved. It is in the 3rd week of the month at Isale House, Mikocheni, Dar es Salaam. We will send the date and the map here.",
+                   "Nafasi yako kwenye mkutano wa waagizaji Tanzania imehifadhiwa. Ni wiki ya 3 ya mwezi, Isale House, Mikocheni, Dar es Salaam. Tutakutumia tarehe na ramani hapa.")});
+  });
+
+  var cities=["Arusha","Mwanza","Mbeya","Dodoma","Zanzibar","Morogoro"], pick="", box=document.getElementById("cities"), go=document.getElementById("city-go");
+  cities.forEach(function(c){var b=document.createElement("button");b.type="button";b.className="rd-chip";b.textContent=c;b.setAttribute("aria-pressed","false");
+    b.addEventListener("click",function(){pick=c;box.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b));});go.disabled=false;label();});box.appendChild(b);});
+  function label(){go.textContent=pick?RD.t("Count me in for "+pick,"Nihesabu kwa "+pick):RD.t("Choose a city","Chagua mji");}
+  document.addEventListener("rd-lang",label);
+  go.addEventListener("click",function(){ if(!pick) return; RD.need(RD.t("Bring a meetup to "+pick,"Leta mkutano "+pick),function(c){
+    RD.lead("meetup_interest",{name:c.name,business:c.business,phone:c.phone,item:"city:"+pick,city:pick});
+    document.getElementById("city-ok").textContent=RD.t("Thank you. We will tell you on WhatsApp when "+pick+" has enough importers.","Asante. Tutakujulisha WhatsApp "+pick+" ikifikisha waagizaji wa kutosha.");
+  });});
+
+  var R=[["suppliers","Paying suppliers abroad safely","Kuwalipa wasambazaji nje kwa usalama","Dollars, yuan, bank transfers and agents: what each costs and how to avoid scams.","Dola, yuan, uhamisho wa benki na mawakala: gharama ya kila njia na jinsi ya kuepuka utapeli."],
+         ["port","Port costs in 2027: what changes","Gharama za bandari 2027: kinachobadilika","Duty, levies and port charges after the 2026/27 budget, explained for importers.","Ushuru, tozo na gharama za bandari baada ya bajeti ya 2026/27, zimeelezwa kwa waagizaji."],
+         ["fcl","From shared loads to a full container","Kutoka mzigo wa pamoja hadi kontena zima","When a full container pays and how to plan and fund the first one.","Lini kontena zima linalipa na jinsi ya kupanga na kugharamia la kwanza."]];
+  var list=document.getElementById("replays");
+  function replays(){ list.innerHTML=""; R.forEach(function(r){
+    var row=document.createElement("div"); row.className="rd-li"; row.style.cssText="flex-direction:column;align-items:stretch;gap:8px";
+    var s=document.createElement("strong"); s.textContent=RD.t(r[1],r[2]); var p=document.createElement("span"); p.className="rd-sm rd-mu"; p.textContent=RD.t(r[3],r[4]);
+    var b=document.createElement("button"); b.type="button"; b.className="rd-chip"; b.style.alignSelf="flex-start"; b.textContent=RD.t("Send the replay on WhatsApp","Nitumie rekodi WhatsApp");
+    b.addEventListener("click",function(){RD.need(RD.t(r[1],r[2]),function(c){RD.lead("download_notify",{name:c.name,business:c.business,phone:c.phone,item:"replay:"+r[0],channel:"whatsapp"});b.textContent=RD.t("Done. It comes to your WhatsApp when ready.","Imekamilika. Itakufikia WhatsApp ikiwa tayari.");b.disabled=true;});});
+    row.appendChild(s); row.appendChild(p); row.appendChild(b); list.appendChild(row); }); }
+  replays(); document.addEventListener("rd-lang",replays);
+
+  document.getElementById("topic").addEventListener("submit",function(e){ e.preventDefault(); var t=document.getElementById("tp").value.trim(); var ok=document.getElementById("topic-ok");
+    if(!t){ok.textContent=RD.t("Write a topic first.","Andika mada kwanza.");return;}
+    RD.need(RD.t("Suggest a topic","Pendekeza mada"),function(c){RD.lead("webinar_topic",{topic:t.slice(0,200),name:c.name,business:c.business,phone:c.phone});document.getElementById("tp").value="";ok.textContent=RD.t("Thank you. We will tell you if we run it.","Asante. Tutakujulisha tukiifanya.");}); });
+
+  document.getElementById("monday").addEventListener("click",function(){RD.need(RD.t("The Monday update","Taarifa ya Jumatatu"),function(c){
+    RD.lead("newsletter",{name:c.name,business:c.business,phone:c.phone,channel:"whatsapp"});
+    document.getElementById("monday-ok").textContent=RD.t("You are on the list. The next Monday update comes to your WhatsApp.","Uko kwenye orodha. Taarifa ijayo ya Jumatatu itakufikia WhatsApp.");});});
 })();
 </script>
-
-<style id="rn-css">
-.rn{max-width:1120px;margin:8px auto 48px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));font-family:Galvji,"Inter",system-ui,sans-serif;color:var(--ink,#1E222E)}
-.rn-card{background:var(--surface,#fff);border:1px solid var(--line,#D9DDE7);border-radius:18px;padding:24px;display:grid;grid-template-columns:1fr 1.1fr;gap:22px;align-items:center}
-.rn-card h2{margin:6px 0 6px;font-size:24px;font-weight:800;letter-spacing:-.02em}
-.rn-card p{margin:0;color:var(--muted,#4B5563)}
-.rn-eb{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-text,var(--brand,#04C401));font-weight:700}
-.rn form{display:grid;grid-template-columns:1fr 1fr auto;gap:8px}
-.rn input{font:500 16px Galvji,"Inter",system-ui,sans-serif;color:var(--ink,#1E222E);background:var(--bg,#f4f7f3);border:1px solid var(--line,#D9DDE7);border-radius:10px;padding:11px 13px;width:100%;min-width:0}
-.rn button{font:700 15px Galvji,"Inter",system-ui,sans-serif;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;background:var(--brand,#04C401);color:var(--brand-ink,#fff)}
-.rn small{display:block;grid-column:1/-1;font-size:12.5px;color:var(--muted,#4B5563)}
-.rn small a{color:var(--brand-text,var(--brand,#04C401))}
-.rn .rn-msg{grid-column:1/-1;font-size:14px;font-weight:600;min-height:1em}
-@media (max-width:760px){.rn-card{grid-template-columns:1fr;padding:20px}.rn form{grid-template-columns:1fr}}
-</style>
-<section class="rn" aria-labelledby="rn-t"><div class="rn-card">
-<div><span class="rn-eb">Newsletter</span><h2 id="rn-t">Get our newsletter</h2><p>The dollar and yuan rate, what moved at the port and one import tip you can use this week. Every Monday, free.</p></div>
-<form id="rn-f" novalidate>
-<input id="rn-name" type="text" autocomplete="name" placeholder="Your name" aria-label="Your name" required>
-<input id="rn-email" type="email" autocomplete="email" placeholder="Your email" aria-label="Your email" required>
-<button type="submit">Subscribe</button>
-<span class="rn-msg" id="rn-msg" aria-live="polite"></span>
-<small>By subscribing you agree to receive our newsletter. Unsubscribe at any time. <a href="https://www.ramani.io/privacy-policy" target="_blank" rel="noopener">Privacy</a></small>
-</form></div></section>
-<script>(function(){var f=document.getElementById("rn-f");if(!f)return;f.addEventListener("submit",function(e){e.preventDefault();
-var n=document.getElementById("rn-name").value.trim(),m=document.getElementById("rn-email").value.trim().toLowerCase(),o=document.getElementById("rn-msg");
-if(!n){o.style.color="var(--warn,#a35208)";o.textContent="Please enter your name.";return;}
-if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){o.style.color="var(--warn,#a35208)";o.textContent="Please enter a valid email address.";return;}
-var done=function(r){o.style.color="var(--brand,#04C401)";o.textContent=(r&&r.duplicate)?"This email is already subscribed. You will keep getting the newsletter every Monday.":"Thank you, "+n+". Our next newsletter reaches your inbox on Monday.";f.reset();};
-if(window.RAMANI&&window.RAMANI.send)window.RAMANI.send("newsletter",{list:"Ramani newsletter",name:n,email:m,marketing_consent:true}).then(done,done);else done();});})();</script>
-</body></html>
+<script src="brain/kb.js"></script><script src="brain/core.js"></script><script src="brain/uliza.js" defer></script>
+</body>
+</html>
