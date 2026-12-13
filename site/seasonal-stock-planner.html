@@ -910,7 +910,7 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
 <details><summary>What sells more during Ramadan and Eid?</summary><p>Dates, sugar, rice, cooking oil, flour and kitchenware usually sell more during Ramadan. Clothing, shoes, perfume and gifts pick up before Eid.</p></details>
 <details><summary>How early should I order for Christmas?</summary><p>Work back from early December by your full lead time. Local supply may need about three weeks, while imported goods often need two to three months, so many wholesalers order imports by September.</p></details>
 <h2>Related tools</h2>
-<div class="rel"><a href="bulk-buy-calculator.html">Bulk buy calculator</a><a href="fast-slow-moving-stock.html">Fast and slow sellers</a><a href="import-order-timeline.html">Import order timeline planner</a></div>
+<div class="rel"><a href="bulk-buy-calculator.html">Bulk buy calculator</a><a href="import-order-timeline.html">Import order timeline planner</a></div>
 </section>
 <script>(function(){var L=window.RAMANI_LIVE;if(!L||!L.usd||!L.usd.TZS)return;var t=String(Math.round(L.usd.TZS*100)/100);document.querySelectorAll('input[value="2648.06"]').forEach(function(i){i.value=t;i.defaultValue=t;});})();</script>
 <script>
@@ -930,14 +930,17 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
 
   /* ---------- tabs and gate ---------- */
   var TABS=[["price","Price list",0],["bulk","Bulk buy",0],["repay","Repayment planner",0],["delivery","Delivery cost",0],["season","Season planner",0],["credit","Shop credit",1],["movers","Fast and slow sellers",1],["cash","Cash book",1],["order","Shop order link",1]];
-  var NAMES={credit:"the shop credit tracker",movers:"fast and slow sellers",cash:"the cash book",order:"shop order links"};
+  var NAMES={credit:"the shop credit tracker",cash:"the cash book"};
+  // Price list, delivery cost, fast and slow sellers and shop order links were taken off the site (their panels stay hidden)
+  var GONE_VIEWS={price:1,delivery:1,movers:1,order:1};
   var LOCK='<span class="tchip lock" title="Register to unlock"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="sr">Locked</span></span>';
   TABS.forEach(function(t,i){
+    if(GONE_VIEWS[t[0]]) return;
     var b=el("button","wtab"); b.type="button"; b.setAttribute("role","tab"); b.dataset.v=t[0]; b.setAttribute("aria-selected",String(i===0));
     b.textContent=t[1]; if(t[2]) b.insertAdjacentHTML("beforeend",LOCK); else b.insertAdjacentHTML("beforeend",'<span class="tchip free">Free</span>');
     b.addEventListener("click",function(){ showView(t[0]); }); $("tabs").appendChild(b);
   });
-  var REG=false, CUR="price";
+  var REG=false, CUR="bulk";
   function applyLock(v){
     CUR=v; var locked=!REG && TABS.some(function(t){return t[0]===v&&t[2]});
     $("stageWrap").classList.toggle("is-locked",locked); $("overlay").hidden=!locked; $("lockable").inert=locked;
@@ -1346,12 +1349,12 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
   });
   $("olCopy").addEventListener("click",function(){ copy("Order from us here: https://ramani.io/order/upendo (test link)",$("olFlash"),"Link copied. Paste it into WhatsApp."); });
 
-  showView("price");
+  showView("bulk");
 })();
 </script>
 
 <script>window.STAGENAV_START="season";</script>
-<script>window.STAGENAV={"label": "Wholesaler tool stages", "stages": [{"id": "plan", "n": "01", "t": "Plan stock", "d": "What and when to buy", "h": "Plan your stock", "p": "Know which products to reorder and when each season starts.", "tools": [{"v": "season", "title": "Season planner", "desc": "Countdown to the last safe order date for each season, plus SMS reminders.", "who": "All wholesalers", "pv": [["Next season", "Christmas"], ["Order by", "10 Nov 2026"], ["Lead time", "3 weeks"]]}, {"v": "movers", "title": "Fast and slow sellers", "desc": "Days of stock, cash held, and what to stop buying.", "who": "All wholesalers", "locked": true, "pv": [["Top seller", "Sugar"], ["Reorder now", "4 products"], ["Stop buying", "3 products"]]}]}, {"id": "price", "n": "02", "t": "Price", "d": "Set the right prices", "h": "Price your goods", "p": "Set prices for each type of buyer and know what upcountry delivery adds.", "tools": [{"v": "price", "title": "Price list builder", "desc": "Lists for shops, bulk buyers and upcountry with an expiry date. Update all prices in one step.", "who": "All wholesalers", "pv": [["Sugar, 50 kg", "TZS 156,600"], ["Shops margin", "8%"], ["Send on", "WhatsApp"]]}, {"v": "delivery", "title": "Upcountry delivery cost", "desc": "Cost per carton by region, and part load against a full truck.", "who": "Upcountry sellers", "pv": [["Carton in Dar", "TZS 57,000"], ["Delivered to Mwanza", "TZS 62,000"], ["Transport share", "8.1%"]]}]}, {"id": "sell", "n": "03", "t": "Sell and collect", "d": "Orders, credit and cash", "h": "Sell and collect", "p": "Take clean orders, chase what shops owe and check every day\u2019s money.", "tools": [{"v": "order", "title": "Shop order link", "desc": "Shops pick products and send you a clean order with totals on WhatsApp.", "who": "All wholesalers", "locked": true, "pv": [["Shop", "Tumaini Mini Market"], ["Items", "10"], ["Sent as", "Clean order"]]}, {"v": "credit", "title": "Shop credit tracker", "desc": "Who owes you, polite reminders in Kiswahili and English, and a stop credit flag.", "who": "All wholesalers", "locked": true, "pv": [["Owed by shops", "TZS 13.8m"], ["Overdue", "TZS 9.5m"], ["Over 30 days", "1 shop"]]}, {"v": "cash", "title": "Cash and mobile money book", "desc": "Expected against counted for cash, M-Pesa, Mixx by Yas, Airtel Money and HaloPesa.", "who": "All wholesalers", "locked": true, "pv": [["Sales today", "TZS 4.85m"], ["Received", "TZS 4.79m"], ["Gap", "TZS 60,000 short"]]}]}, {"id": "fund", "n": "04", "t": "Fund and repay", "d": "Buy bigger, repay weekly", "h": "Fund and repay", "p": "Take the bulk deal and check you can repay from weekly sales.", "tools": [{"v": "bulk", "title": "Bulk buy calculator", "desc": "Does the bulk discount beat the facility cost?", "who": "All wholesalers", "pv": [["Bulk order", "400 cartons"], ["Extra profit", "TZS 2.9m"], ["Sells in", "8 weeks"]]}, {"v": "repay", "title": "Weekly repayment planner", "desc": "Your weekly repayment against your own safe limit of weekly sales.", "who": "All wholesalers", "pv": [["Weekly repayment", "TZS 1.25m"], ["Share of sales", "14%"], ["Status", "Comfortable"]]}]}]};</script>
+<script>window.STAGENAV={"label":"Wholesaler tool stages","stages":[{"id":"plan","n":"01","t":"Plan stock","d":"What and when to buy","h":"Plan your stock","p":"Know which products to reorder and when each season starts.","tools":[{"v":"season","title":"Season planner","desc":"Countdown to the last safe order date for each season, plus SMS reminders.","who":"All wholesalers","pv":[["Next season","Christmas"],["Order by","10 Nov 2026"],["Lead time","3 weeks"]]}]},{"id":"sell","n":"02","t":"Sell and collect","d":"Orders, credit and cash","h":"Sell and collect","p":"Take clean orders, chase what shops owe and check every day’s money.","tools":[{"v":"credit","title":"Shop credit tracker","desc":"Who owes you, polite reminders in Kiswahili and English, and a stop credit flag.","who":"All wholesalers","locked":true,"pv":[["Owed by shops","TZS 13.8m"],["Overdue","TZS 9.5m"],["Over 30 days","1 shop"]]},{"v":"cash","title":"Cash and mobile money book","desc":"Expected against counted for cash, M-Pesa, Mixx by Yas, Airtel Money and HaloPesa.","who":"All wholesalers","locked":true,"pv":[["Sales today","TZS 4.85m"],["Received","TZS 4.79m"],["Gap","TZS 60,000 short"]]}]},{"id":"fund","n":"03","t":"Fund and repay","d":"Buy bigger, repay weekly","h":"Fund and repay","p":"Take the bulk deal and check you can repay from weekly sales.","tools":[{"v":"bulk","title":"Bulk buy calculator","desc":"Does the bulk discount beat the facility cost?","who":"All wholesalers","pv":[["Bulk order","400 cartons"],["Extra profit","TZS 2.9m"],["Sells in","8 weeks"]]},{"v":"repay","title":"Weekly repayment planner","desc":"Your weekly repayment against your own safe limit of weekly sales.","who":"All wholesalers","pv":[["Weekly repayment","TZS 1.25m"],["Share of sales","14%"],["Status","Comfortable"]]}]}]};</script>
 <script>
 (function(){
   var C=window.STAGENAV; if(!C) return;

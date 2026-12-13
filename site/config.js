@@ -396,10 +396,10 @@ RAMANI.turnstileSiteKey = "0x4AAAAAAGQRZBKSEnEewVKg";
 // Accept, Google only gets cookieless pings (Consent Mode). Two events for reports and for Google Ads to learn from:
 // generate_lead (sign_up for the newsletter) when a form reaches /api/lead, and whatsapp_click when someone taps a
 // WhatsApp link, with the campaign code if the link has one. Names, numbers and messages are never sent.
-// Admin pages are left out.
+// Admin pages and the internal sales desk are left out.
 (function () {
   var ID = "G-NSDYTDPTFS", w = window;
-  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^\/admin(\/|$)/.test(location.pathname)) return;
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || /^\/(admin(\/|$)|sales-desk)/.test(location.pathname)) return;
   function consented() { try { return localStorage.getItem("ramani_cookie") === "yes"; } catch (e) { return false; } }
   w.dataLayer = w.dataLayer || [];
   function gtag() { w.dataLayer.push(arguments); }

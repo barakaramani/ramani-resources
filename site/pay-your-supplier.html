@@ -306,6 +306,7 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
 .py-key{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted);margin:14px 0 18px}
 .py-safe{margin:0;padding-left:20px;display:grid;gap:10px;font-size:15.5px}
 .py-two{display:grid;grid-template-columns:1.3fr 1fr;gap:16px}
+.pf-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.pf-grid .full{grid-column:1/-1}.pf-row{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px}.pf-card{border-color:var(--brand);background:linear-gradient(var(--brand-soft),var(--surface) 160px)}.pf-done p{margin:0 0 14px;font-size:16px}@media (max-width:620px){.pf-grid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:960px){.py-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.py-two{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:620px){.py-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -321,6 +322,58 @@ b.addEventListener("click",function(e){e.stopPropagation();s(!m.classList.contai
   <div class="py-grid"><article class="hb-card py-c" id="m-bank"><div class="py-top"><h3>Bank transfer (TT) from your business account</h3><span class="py-dots" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i></span></div><dl><dt>How it works</dt><dd>Your bank sends dollars or yuan to the supplier&#x27;s bank through SWIFT.</dd><dt>Speed</dt><dd>1 to 3 working days</dd><dt>Cost</dt><dd>A bank fee plus the bank&#x27;s exchange rate margin. Ask for both before you pay.</dd><dt>If something goes wrong</dt><dd>Hard to reverse once sent, so check the supplier first. The SWIFT receipt lets your bank trace the payment.</dd><dt>Proof for TRA and lenders</dt><dd>Strong. SWIFT proof matches your customs value and helps when you apply for finance.</dd><dt>Best for</dt><dd>Most orders, once you trust the supplier.</dd></dl></article><article class="hb-card py-c" id="m-lc"><div class="py-top"><h3>Letter of credit (LC)</h3><span class="py-dots" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i></span></div><dl><dt>How it works</dt><dd>Your bank promises to pay the supplier only when the agreed shipping documents arrive.</dd><dt>Speed</dt><dd>1 to 2 weeks to set up</dd><dt>Cost</dt><dd>The highest: opening and handling fees, and the bank may ask for security.</dd><dt>If something goes wrong</dt><dd>Strong. Money is released only against the documents you agreed.</dd><dt>Proof for TRA and lenders</dt><dd>Strong.</dd><dt>Best for</dt><dd>Large orders and new suppliers.</dd></dl></article><article class="hb-card py-c" id="m-platform"><div class="py-top"><h3>Online platform protection, such as Alibaba Trade Assurance</h3><span class="py-dots" aria-label="2 of 3"><i class="on"></i><i class="on"></i><i></i></span></div><dl><dt>How it works</dt><dd>You order and pay through the platform, which has a claim process if the order is late or not as agreed.</dd><dt>Speed</dt><dd>Same day to 2 days</dd><dt>Cost</dt><dd>Card or transfer fees and the platform&#x27;s exchange rate.</dd><dt>If something goes wrong</dt><dd>Good for orders placed and paid on the platform, within its claim rules and time limits.</dd><dt>Proof for TRA and lenders</dt><dd>Good. Keep the order and payment records.</dd><dt>Best for</dt><dd>First orders and smaller orders from online suppliers.</dd></dl></article><article class="hb-card py-c" id="m-app"><div class="py-top"><h3>Mobile money and international transfer apps</h3><span class="py-dots" aria-label="2 of 3"><i class="on"></i><i class="on"></i><i></i></span></div><dl><dt>How it works</dt><dd>Licensed apps and cards send money abroad from your phone or account.</dd><dt>Speed</dt><dd>Minutes to 2 days</dd><dt>Cost</dt><dd>A transfer fee plus an exchange rate margin, with limits per transfer.</dd><dt>If something goes wrong</dt><dd>Depends on the app. Check that it is licensed by the Bank of Tanzania.</dd><dt>Proof for TRA and lenders</dt><dd>Medium. Keep the app receipt with the supplier&#x27;s invoice.</dd><dt>Best for</dt><dd>Samples and small orders.</dd></dl></article><article class="hb-card py-c" id="m-agent"><div class="py-top"><h3>Payment agents (wakala wa malipo)</h3><span class="py-dots" aria-label="1 of 3"><i class="on"></i><i></i><i></i></span></div><dl><dt>How it works</dt><dd>You give cash or mobile money to an agent in Tanzania and their partner pays your supplier abroad.</dd><dt>Speed</dt><dd>Often the same day</dd><dt>Cost</dt><dd>The agent&#x27;s charge, often hidden in the exchange rate.</dd><dt>If something goes wrong</dt><dd>Weak. If money is lost there is little you can do to recover it.</dd><dt>Proof for TRA and lenders</dt><dd>Weak. There is no bank record of the payment for customs or lenders.</dd><dt>Best for</dt><dd>Use with care. Get a written receipt and ask the supplier to confirm they were paid.</dd></dl></article><article class="hb-card py-c ram" id="m-ramani"><div class="py-top"><h3>Import finance from Ramani</h3><span class="py-dots" aria-label="3 of 3"><i class="on"></i><i class="on"></i><i class="on"></i></span></div><dl><dt>How it works</dt><dd>Ramani pays your supplier for you by bank transfer and you repay as you sell, subject to assessment.</dd><dt>Speed</dt><dd>After your assessment and approval</dd><dt>Cost</dt><dd>A finance fee that you see before you agree.</dd><dt>If something goes wrong</dt><dd>The supplier is paid by bank transfer, with a full paper trail.</dd><dt>Proof for TRA and lenders</dt><dd>Strong, and it builds your track record.</dd><dt>Best for</dt><dd>Growing importers who need cash to order more.</dd></dl></article></div>
   <p class="hb-note" style="margin-top:14px">Costs and limits change and differ by bank and provider. Ask for the full cost in writing before you pay. This guide is general information, not financial advice.</p>
 </div></section>
+<section class="hb-sec" style="padding-top:0" id="proforma" aria-labelledby="pf-t"><div class="hb-wrap">
+  <div class="hb-card pf-card">
+    <span class="hb-pill new">New</span>
+    <h2 class="hb-h2" id="pf-t" style="font-size:24px;margin:10px 0 6px">Let Ramani pay your supplier</h2>
+    <p class="hb-note" style="margin:0 0 16px;max-width:46rem">Ramani pays your supplier directly and covers duties and port charges when the goods land. We finance up to TZS 500M. Tell us about the order, then send the proforma invoice on WhatsApp.</p>
+    <form id="pf-f" class="pf-grid" novalidate>
+      <div class="hb-f"><label for="pf-name">Full name</label><input id="pf-name" autocomplete="name"></div>
+      <div class="hb-f"><label for="pf-biz">Company or business name</label><input id="pf-biz" autocomplete="organization"></div>
+      <div class="hb-f"><label for="pf-phone">WhatsApp number</label><input id="pf-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+255 7xx xxx xxx"></div>
+      <div class="hb-f"><label for="pf-goods">What are you buying?</label><input id="pf-goods" placeholder="Tiles, spare parts, cosmetics"></div>
+      <div class="hb-f"><label for="pf-country">Supplier country</label><select id="pf-country"><option>China</option><option>India</option><option>Dubai</option><option>Turkey</option><option>South Africa</option><option>Other</option></select></div>
+      <div class="hb-f"><label for="pf-amt">Amount on the proforma</label><div class="pf-row"><input id="pf-amt" type="number" inputmode="decimal" min="0" step="any" placeholder="25000"><select id="pf-cur" aria-label="Currency"><option>USD</option><option>CNY</option><option>TZS</option></select></div></div>
+      <div class="hb-f"><label for="pf-when">Pay the supplier by</label><input id="pf-when" type="date"></div>
+      <div class="hb-f"><label for="pf-years">How long has the business been trading?</label><select id="pf-years"><option>Under 6 months</option><option selected>6 to 12 months</option><option>1 to 3 years</option><option>Over 3 years</option></select></div>
+      <div class="hb-f"><label for="pf-tin">Does the business have a TIN?</label><select id="pf-tin"><option>Yes</option><option>No</option></select></div>
+      <label class="hb-cons full"><input type="checkbox" id="pf-ok"><span>Ramani may contact me about this order on WhatsApp, phone and email, and keep these details under its privacy policy.</span></label>
+      <span class="hb-err full" id="pf-err" aria-live="polite"></span>
+      <div class="full"><button type="submit" class="hb-btn" id="pf-go">Send my order details</button></div>
+    </form>
+    <div class="pf-done" id="pf-done" hidden aria-live="polite">
+      <p><b>Thank you.</b> Your reference is <b id="pf-ref"></b>. A member of our team will call you. To speed things up, send the proforma invoice on WhatsApp now.</p>
+      <a class="hb-btn" id="pf-wa" href="https://wa.me/255747133386" target="_blank" rel="noopener">Send the proforma on WhatsApp</a>
+    </div>
+  </div>
+</div></section>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i);}, f=$("pf-f"); if(!f) return;
+  var SW=function(){return document.documentElement.lang==="sw";};
+  try{ var m=window.RAMANI&&RAMANI.people&&RAMANI.people.me(); if(m){ if(m.name) $("pf-name").value=m.name; if(m.business||m.company) $("pf-biz").value=m.business||m.company; if(m.phone) $("pf-phone").value=m.phone; } }catch(e){}
+  f.addEventListener("submit",function(e){
+    e.preventDefault();
+    var d={name:$("pf-name").value.trim(),business:$("pf-biz").value.trim(),phone:$("pf-phone").value.replace(/[\s()-]/g,""),goods:$("pf-goods").value.trim(),
+      supplier_country:$("pf-country").value,amount:parseFloat($("pf-amt").value)||0,currency:$("pf-cur").value,pay_by:$("pf-when").value,trading:$("pf-years").value,tin:$("pf-tin").value,
+      marketing_consent:true,language:SW()?"sw":"en"};
+    var err="";
+    if(!d.name) err=SW()?"Tafadhali andika jina lako kamili.":"Please enter your full name.";
+    else if(!d.business) err=SW()?"Tafadhali andika jina la biashara yako.":"Please enter your business name.";
+    else if(!/^(\+?255|0)[67]\d{8}$/.test(d.phone)) err=SW()?"Tafadhali andika namba yako ya WhatsApp, kwa mfano +255 712 345 678.":"Please enter your WhatsApp number, for example +255 712 345 678.";
+    else if(!d.goods) err=SW()?"Tuambie unanunua nini.":"Tell us what you are buying.";
+    else if(!(d.amount>0)) err=SW()?"Andika kiasi kilicho kwenye proforma.":"Enter the amount on the proforma.";
+    else if(!$("pf-ok").checked) err=SW()?"Weka alama ili Ramani iweze kuwasiliana nawe kuhusu oda hii.":"Tick the box so Ramani can contact you about this order.";
+    $("pf-err").textContent=err; if(err) return;
+    d.reference="PF "+(1000+Math.floor(Math.random()*9000));
+    if(window.RAMANI&&RAMANI.send) RAMANI.send("proforma_request",d);
+    if(window.gtag) try{ gtag("event","generate_lead",{form_type:"proforma_request",page_name:"pay-your-supplier"}); }catch(x){}
+    var msg=(SW()?"Habari Ramani, hii ni proforma invoice yangu. Kumbukumbu ":"Hi Ramani, here is my proforma invoice. Reference ")+d.reference;
+    $("pf-ref").textContent=d.reference; $("pf-wa").href="https://wa.me/255747133386?text="+encodeURIComponent(msg);
+    f.hidden=true; $("pf-done").hidden=false; $("pf-wa").focus();
+  });
+})();
+</script>
 <section class="hb-sec" style="padding-top:0"><div class="hb-wrap py-two">
   <div class="hb-card"><h2 class="hb-h2" style="font-size:24px;margin-top:0">Six checks before you pay any supplier</h2><ol class="py-safe"><li>Confirm new bank details by phone or video call with someone you know at the supplier. Never trust an email alone.</li><li>Check that the account name matches the company on the invoice and contract.</li><li>Pay a deposit first and the balance after you see photos or an inspection report.</li><li>Ask your bank for the full cost: fee, exchange rate and any charges taken by other banks on the way.</li><li>Keep the SWIFT receipt (MT103), invoice and contract together. Your clearing agent and any lender will ask for them.</li><li>Watch for pressure. A supplier who rushes you to pay today, or changes the account at the last minute, is a warning sign.</li></ol></div>
   <div class="hb-grid" style="align-content:start">
