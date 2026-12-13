@@ -329,18 +329,19 @@ RAMANI.turnstileSiteKey = "0x4AAAAAAGQRZBKSEnEewVKg";
   };
 })();
 
-// Ads: where a visitor first came from (utm tags on a Facebook or Instagram ad link, or Meta's fbclid), kept in this
-// browser for 30 days and sent with every form, so the MQL Tracker shows "Facebook ad" or "Instagram ad" for them.
+// Ads: where a visitor first came from (utm tags on a Facebook, Instagram or Google ad link, Meta's fbclid or Google's
+// gclid), kept in this browser for 30 days and sent with every form, so the MQL Tracker shows "Facebook ad", "Instagram ad"
+// or "Google ad" for them. Google Ads needs no utm: auto tagging adds gclid (or gbraid, wbraid) to the link by itself.
 // Set the ad's URL parameters in Ads Manager to: utm_source={{site_source_name}}&utm_medium=paid&utm_campaign={{campaign.name}}
 (function () {
   if (!window.fetch || !window.JSON) return;
   var KEY = "ramani_src", DAY = 864e5;
   function get() { try { var v = JSON.parse(localStorage.getItem(KEY) || "null"); return v && Date.now() - v.at < 30 * DAY ? v : null; } catch (e) { return null; } }
   try {
-    var q = new URLSearchParams(location.search), src = q.get("utm_source"), fb = q.get("fbclid");
-    if (src || fb) {
+    var q = new URLSearchParams(location.search), src = q.get("utm_source"), fb = q.get("fbclid"), g = q.get("gclid") || q.get("gbraid") || q.get("wbraid");
+    if (src || fb || g) {
       var v = { source: String(src || "").slice(0, 40), medium: String(q.get("utm_medium") || "").slice(0, 40), campaign: String(q.get("utm_campaign") || "").slice(0, 80),
-        content: String(q.get("utm_content") || "").slice(0, 80), fb: !!fb, page: (location.pathname.split("/").pop() || "index").slice(0, 80), at: Date.now() };
+        content: String(q.get("utm_content") || "").slice(0, 80), fb: !!fb, g: !!g, page: (location.pathname.split("/").pop() || "index").slice(0, 80), at: Date.now() };
       localStorage.setItem(KEY, JSON.stringify(v));
     }
   } catch (e) {}
@@ -353,7 +354,7 @@ RAMANI.turnstileSiteKey = "0x4AAAAAAGQRZBKSEnEewVKg";
       if (s && path === RAMANI.endpoint && o && String(o.method || "").toUpperCase() === "POST" && typeof o.body === "string") {
         var b = JSON.parse(o.body);
         if (b && b.data && typeof b.data === "object" && !b.data.ad_source) {
-          b.data.ad_source = { source: s.source, medium: s.medium, campaign: s.campaign, content: s.content, fb: s.fb, page: s.page };
+          b.data.ad_source = { source: s.source, medium: s.medium, campaign: s.campaign, content: s.content, fb: s.fb, g: s.g === true, page: s.page };
           var t = JSON.stringify(b); if (t.length < 18000) { var o2 = {}; for (var k in o) o2[k] = o[k]; o2.body = t; return inner.call(window, u, o2); }
         }
       }
